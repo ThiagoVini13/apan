@@ -12,12 +12,7 @@ from apan.core.context import Actor, ClientInfo, Role
 from apan.core.errors import ConflictError
 from apan.core.pagination import PageParams
 from apan.modules.classes import service as classes
-from apan.modules.classes.schemas import (
-    SchoolClassCreate,
-    Shift,
-    SubjectTeacherAssignment,
-    SubjectTeachersReplace,
-)
+from apan.modules.classes.schemas import Division, SchoolClassCreate, Shift
 from apan.modules.roll_calls import service as roll_calls
 from apan.modules.roll_calls.schemas import AttendanceIn, AttendanceStatus, RollCallUpsert
 from apan.modules.school_years import service as school_years
@@ -29,8 +24,6 @@ from apan.modules.school_years.schemas import (
 )
 from apan.modules.students import service as students
 from apan.modules.students.schemas import GuardianCreate, Relationship, StudentCreate
-from apan.modules.subjects import service as subjects
-from apan.modules.subjects.schemas import SubjectCreate
 from apan.modules.users import service as users
 from apan.modules.users.schemas import UserFilters
 
@@ -39,31 +32,36 @@ TEACHER_EMAIL = "professora.demo@example.com"
 
 CLASSES = [
     (
-        "5º Ano A",
-        "5",
+        "Goalball Paralímpico",
+        "Goalball",
+        Division.PARALYMPIC,
         Shift.MORNING,
         ["Alice Souza", "Bruno Martins", "Carla Ferreira", "Daniel Oliveira", "Eduarda Lima"],
-        2016,
+        2012,
     ),
     (
-        "6º Ano B",
-        "6",
+        "Corrida Olímpica",
+        "Corrida",
+        Division.OLYMPIC,
         Shift.AFTERNOON,
         ["Felipe Costa", "Gabriela Nunes", "Henrique Alves", "Isabela Rocha", "João Pereira"],
-        2015,
+        2011,
     ),
     (
-        "7º Ano C",
-        "7",
+        "Natação Paralímpica",
+        "Natação",
+        Division.PARALYMPIC,
         Shift.MORNING,
         ["Karen Ramos", "Lucas Barbosa", "Mariana Carvalho", "Nicolas Gomes", "Olivia Santos"],
-        2014,
+        2010,
     ),
 ]
 
 
 HISTORY_DAYS = 14
 CHRONIC_ABSENTEE = 3
+TRAVELLING_ATHLETE = 1
+TRIP_JUSTIFICATION = "Viagem para competição."
 
 
 @dataclass(frozen=True)
@@ -128,14 +126,6 @@ async def seed_demo(session: AsyncSession, teacher_password: str) -> SeedResult:
             CLIENT,
         )
 
-    subject_ids = {}
-    for code, name in [("MAT", "Matemática"), ("POR", "Português"), ("CIE", "Ciências")]:
-        subject_ids[code] = (
-            await subjects.create_subject(
-                session, actor, SubjectCreate(code=code, name=name), CLIENT
-            )
-        ).id
-
     teacher = await users.find_by_email(session, TEACHER_EMAIL)
     if teacher is None:
         teacher = await users.create_account(
@@ -150,38 +140,23 @@ async def seed_demo(session: AsyncSession, teacher_password: str) -> SeedResult:
 
     count = 0
     lessons = 0
-    for index, (name, grade, shift, names, birth_year) in enumerate(CLASSES):
+    for index, (name, modality, division, shift, names, birth_year) in enumerate(CLASSES):
+        # The demo teacher teaches the first two classes; the third has no teacher yet.
         school_class = await classes.create_class(
             session,
             actor,
             SchoolClassCreate(
                 school_year_id=year.id,
                 name=name,
-                grade=grade,
+                modality=modality,
+                division=division,
+                teacher_id=teacher.id if index < 2 else None,
                 shift=shift,
-                room=f"Sala {index + 1}",
+                room=f"Quadra {index + 1}",
                 capacity=30,
             ),
             CLIENT,
         )
-        # The demo teacher teaches the first two classes; the third stays outside her scope.
-        if index < 2:
-            await classes.replace_subject_teachers(
-                session,
-                actor,
-                school_class.id,
-                SubjectTeachersReplace(
-                    items=[
-                        SubjectTeacherAssignment(
-                            subject_id=subject_ids["MAT"], teacher_id=teacher.id
-                        ),
-                        SubjectTeacherAssignment(
-                            subject_id=subject_ids["POR"], teacher_id=teacher.id
-                        ),
-                    ]
-                ),
-                CLIENT,
-            )
         roster: list[UUID] = []
         for offset, full_name in enumerate(names):
             surname = full_name.split()[-1]
@@ -205,12 +180,7 @@ async def seed_demo(session: AsyncSession, teacher_password: str) -> SeedResult:
             )
             roster.append(created.id)
             count += 1
-        lesson_subjects = (
-            [subject_ids["MAT"], subject_ids["POR"]] if index < 2 else [subject_ids["MAT"]]
-        )
-        lessons += await _roll_call_history(
-            session, actor, year.id, school_class.id, lesson_subjects, roster
-        )
+        lessons += await _roll_call_history(session, actor, year.id, school_class.id, roster)
 
     return SeedResult(
         school_year=year.name, teacher_email=TEACHER_EMAIL, students=count, roll_calls=lessons
@@ -222,7 +192,6 @@ async def _roll_call_history(
     actor: Actor,
     year_id: UUID,
     class_id: UUID,
-    subject_ids: list[UUID],
     roster: list[UUID],
 ) -> int:
     """Two weeks of past lessons (today stays pending for the dashboard)."""
@@ -232,31 +201,41 @@ async def _roll_call_history(
     )
     settings = get_settings()
     taken = 0
+    trip = set(days[:2])
     for day in days:
-        for subject_id in subject_ids:
-            marks = [
-                AttendanceIn(student_id=student_id, status=_demo_status(position, day))
-                for position, student_id in enumerate(roster)
-            ]
-            await roll_calls.upsert(
-                session,
-                settings,
-                actor,
-                RollCallUpsert(
-                    class_id=class_id,
-                    subject_id=subject_id,
-                    lesson_date=day,
-                    notes="Aula de demonstração.",
-                    attendances=marks,
-                ),
-                CLIENT,
+        marks = []
+        for position, student_id in enumerate(roster):
+            status = _demo_status(position, day, trip)
+            marks.append(
+                AttendanceIn(
+                    student_id=student_id,
+                    status=status,
+                    justification=TRIP_JUSTIFICATION
+                    if status is AttendanceStatus.EXCUSED
+                    else None,
+                )
             )
-            taken += 1
+        await roll_calls.upsert(
+            session,
+            settings,
+            actor,
+            RollCallUpsert(
+                class_id=class_id,
+                lesson_date=day,
+                notes="Treino de demonstração.",
+                attendances=marks,
+            ),
+            CLIENT,
+        )
+        taken += 1
     return taken
 
 
-def _demo_status(position: int, day: date) -> AttendanceStatus:
-    """Deterministic absences; the fourth student of each class is often absent."""
+def _demo_status(position: int, day: date, trip: set[date]) -> AttendanceStatus:
+    """Deterministic marks: the fourth student is often absent and the second one
+    misses the first two lessons travelling to a competition (excused)."""
+    if position == TRAVELLING_ATHLETE and day in trip:
+        return AttendanceStatus.EXCUSED
     if position == CHRONIC_ABSENTEE:
         absent = day.toordinal() % 3 != 0
     else:

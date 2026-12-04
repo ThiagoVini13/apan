@@ -7,6 +7,7 @@ export type ItemList<T> = { items: T[]; total: number }
 
 export type Role = Schemas['Role']
 export type Shift = Schemas['Shift']
+export type Division = Schemas['Division']
 export type AttendanceStatus = Schemas['AttendanceStatus']
 export type Relationship = Schemas['Relationship']
 export type CalendarDayKind = Schemas['CalendarDayKind']
@@ -31,15 +32,9 @@ export type TermCreateInput = Schemas['TermCreate']
 export type CalendarDay = Schemas['CalendarDayRead']
 export type CalendarDayCreateInput = Schemas['CalendarDayCreate']
 
-export type Subject = Schemas['SubjectRead']
-export type SubjectCreateInput = Schemas['SubjectCreate']
-export type SubjectUpdateInput = Schemas['SubjectUpdate']
-
 export type SchoolClass = Schemas['SchoolClassRead']
 export type SchoolClassCreateInput = Schemas['SchoolClassCreate']
 export type SchoolClassUpdateInput = Schemas['SchoolClassUpdate']
-export type SubjectTeacher = Schemas['SubjectTeacherRead']
-export type SubjectTeachersInput = Schemas['SubjectTeachersReplace']
 
 export type Student = Schemas['StudentRead']
 export type StudentDetail = Schemas['StudentDetail']
@@ -56,6 +51,7 @@ export type RollCallSheet = Schemas['RollCallSheet']
 export type SheetStudent = Schemas['SheetStudent']
 export type RollCall = Schemas['RollCallRead']
 export type RollCallUpsertInput = Schemas['RollCallUpsert']
+export type AttendanceInput = Schemas['AttendanceIn']
 
 export type AttendanceSummary = Schemas['AttendanceSummary']
 export type StudentReportRow = Schemas['StudentReportRow']

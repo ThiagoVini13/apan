@@ -15,7 +15,6 @@ from apan.modules.roll_calls.domain import attendance_rate
 from apan.modules.roll_calls.schemas import AttendanceQuery
 from apan.modules.school_years import service as school_years
 from apan.modules.students import service as students
-from apan.modules.subjects import service as subjects
 from apan.modules.users import service as users
 
 LOW_ATTENDANCE_LIMIT = 10
@@ -51,13 +50,9 @@ async def today(session: AsyncSession, actor: Actor) -> DashboardToday:
     class_names = {c.id: c.name for c in class_list}
     is_school_day = day in await school_years.school_days(session, year.id, day, day)
 
-    assignments = await classes.lesson_assignments(session, actor, class_ids)
     done = await roll_calls.taken_on(session, day, class_ids)
-    pending = [a for a in assignments if (a[0], a[1]) not in done] if is_school_day else []
-    subject_names = {
-        s.id: s.name for s in (await subjects.find_many(session, {a[1] for a in pending})).values()
-    }
-    teacher_names = await users.full_names(session, {a[2] for a in pending})
+    pending = [c for c in class_list if c.id not in done] if is_school_day else []
+    teacher_names = await users.full_names(session, {c.teacher_id for c in pending if c.teacher_id})
 
     start = max(year.starts_on, day - timedelta(days=RECENT_DAYS - 1))
     today_totals = await roll_calls.totals_by_student(
@@ -88,23 +83,22 @@ async def today(session: AsyncSession, actor: Actor) -> DashboardToday:
             "total_students": await enrollments.count_active(session, class_ids)
             if class_ids
             else 0,
-            "roll_calls_expected": len(assignments) if is_school_day else 0,
+            "roll_calls_expected": len(class_list) if is_school_day else 0,
             "roll_calls_done": len(done),
             "presence_rate_today": _rate([(t.present, t.absent) for t in today_totals]),
             "presence_rate_last_30_days": _rate([(t.present, t.absent) for t in recent_totals]),
             "pending_roll_calls": sorted(
                 (
                     PendingRollCall(
-                        class_id=class_id,
-                        class_name=class_names[class_id],
-                        subject_id=subject_id,
-                        subject_name=subject_names.get(subject_id, ""),
-                        teacher_id=teacher_id,
-                        teacher_name=teacher_names.get(teacher_id, ""),
+                        class_id=c.id,
+                        class_name=c.name,
+                        modality=c.modality,
+                        teacher_id=c.teacher_id,
+                        teacher_name=teacher_names.get(c.teacher_id) if c.teacher_id else None,
                     )
-                    for class_id, subject_id, teacher_id in pending
+                    for c in pending
                 ),
-                key=lambda p: (p.class_name.casefold(), p.subject_name.casefold()),
+                key=lambda p: p.class_name.casefold(),
             ),
             "low_attendance_students": [
                 AtRiskStudent(

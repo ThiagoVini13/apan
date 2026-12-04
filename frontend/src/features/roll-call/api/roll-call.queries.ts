@@ -6,7 +6,7 @@ import { rollCallKeys } from './roll-call.keys'
 
 export function useRollCallSheet(params: SheetParams | null) {
   return useQuery({
-    queryKey: rollCallKeys.sheet(params ?? { classId: '', subjectId: '', date: '' }),
+    queryKey: rollCallKeys.sheet(params ?? { classId: '', date: '' }),
     queryFn: () => rollCallApi.sheet(params as SheetParams),
     enabled: params !== null,
   })

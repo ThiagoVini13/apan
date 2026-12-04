@@ -5,17 +5,16 @@ from fastapi import APIRouter, Depends, Query, Response, status
 
 from apan.core.constants import API_PREFIX
 from apan.core.dependencies import ClientInfoDep, PageParamsDep, SessionDep
-from apan.core.pagination import ItemList, Page
+from apan.core.pagination import Page
 from apan.modules.auth.dependencies import AdminActor, CurrentActor, get_actor
 from apan.modules.classes import service
 from apan.modules.classes.schemas import (
     ClassFilters,
+    Division,
     SchoolClassCreate,
     SchoolClassRead,
     SchoolClassUpdate,
     Shift,
-    SubjectTeacherRead,
-    SubjectTeachersReplace,
 )
 from apan.modules.students import service as students
 from apan.modules.students.schemas import StudentFilters, StudentRead
@@ -26,10 +25,19 @@ router = APIRouter(prefix="/classes", tags=["classes"], dependencies=[Depends(ge
 def _filters(
     school_year_id: Annotated[UUID | None, Query(alias="schoolYearId")] = None,
     shift: Shift | None = None,
+    division: Division | None = None,
+    teacher_id: Annotated[UUID | None, Query(alias="teacherId")] = None,
     is_active: Annotated[bool | None, Query(alias="isActive")] = None,
     q: Annotated[str | None, Query(max_length=100)] = None,
 ) -> ClassFilters:
-    return ClassFilters(school_year_id=school_year_id, shift=shift, is_active=is_active, q=q)
+    return ClassFilters(
+        school_year_id=school_year_id,
+        shift=shift,
+        division=division,
+        teacher_id=teacher_id,
+        is_active=is_active,
+        q=q,
+    )
 
 
 @router.get("", response_model=Page[SchoolClassRead], operation_id="classes_list")
@@ -81,32 +89,6 @@ async def archive_class(
     class_id: UUID, session: SessionDep, actor: AdminActor, client: ClientInfoDep
 ) -> SchoolClassRead:
     return await service.archive_class(session, actor, class_id, client)
-
-
-@router.get(
-    "/{class_id}/subject-teachers",
-    response_model=ItemList[SubjectTeacherRead],
-    operation_id="classes_subject_teachers_list",
-)
-async def list_subject_teachers(
-    class_id: UUID, session: SessionDep, actor: CurrentActor
-) -> ItemList[SubjectTeacherRead]:
-    return await service.list_subject_teachers(session, actor, class_id)
-
-
-@router.put(
-    "/{class_id}/subject-teachers",
-    response_model=ItemList[SubjectTeacherRead],
-    operation_id="classes_subject_teachers_replace",
-)
-async def replace_subject_teachers(
-    class_id: UUID,
-    body: SubjectTeachersReplace,
-    session: SessionDep,
-    actor: AdminActor,
-    client: ClientInfoDep,
-) -> ItemList[SubjectTeacherRead]:
-    return await service.replace_subject_teachers(session, actor, class_id, body, client)
 
 
 @router.get(

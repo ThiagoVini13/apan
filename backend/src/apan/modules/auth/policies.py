@@ -10,7 +10,6 @@ PERMISSIONS: dict[Role, frozenset[str]] = {
         {
             "users:manage",
             "school_years:manage",
-            "subjects:manage",
             "classes:manage",
             "students:manage",
             "enrollments:manage",

@@ -1,20 +1,24 @@
-import { screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { screen, waitFor, within } from '@testing-library/react'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { expectNoA11yViolations } from '@/test/a11y'
 import { db, teacher } from '@/test/db'
 import { renderApp } from '@/test/render'
 
-const PATH = '/roll-call?classId=class-5a&subjectId=subject-math'
+const PATH = '/roll-call?classId=class-5a'
 
 async function openSheet() {
   const utils = renderApp(PATH, { as: teacher })
-  await screen.findByRole('heading', { name: /5º Ano A · 3 alunos/ })
+  await screen.findByRole('heading', { name: /Goalball A · 3 alunos/ })
   return utils
 }
 
 function row(name: string) {
   return within(screen.getByRole('group', { name: `Situação de ${name}` }))
 }
+
+beforeAll(async () => {
+  await import('./RollCallPage')
+})
 
 describe('roll call page', () => {
   it('lists the roster in alphabetical order with nothing marked', async () => {
@@ -52,21 +56,66 @@ describe('roll call page', () => {
       'aria-pressed',
       'true',
     )
-    await user.type(screen.getByLabelText('Anotações da aula'), 'Frações; Bruno sem material.')
-    expect(screen.getByText('28 de 1000 caracteres')).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Anotações da aula'), 'Passes; Bruno sem material.')
+    expect(screen.getByText('27 de 1000 caracteres')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Salvar frequência' }))
 
     expect(await screen.findByText(/Chamada de .* salva\./)).toBeInTheDocument()
     expect(db.savedRollCalls).toHaveLength(1)
     const saved = db.savedRollCalls[0]
-    expect(saved.notes).toBe('Frações; Bruno sem material.')
+    expect(saved.notes).toBe('Passes; Bruno sem material.')
     expect(saved.classId).toBe('class-5a')
-    expect(saved.subjectId).toBe('subject-math')
+    expect(saved).not.toHaveProperty('subjectId')
     expect(Object.fromEntries(saved.attendances.map((a) => [a.studentId, a.status]))).toEqual({
       'student-alice': 'present',
       'student-bruno': 'absent',
       'student-carla': 'present',
     })
+  })
+
+  it('saves an excused absence with its justification', async () => {
+    const { user } = await openSheet()
+
+    await user.click(screen.getByRole('button', { name: 'Marcar todos como presentes' }))
+    await user.click(row('Carla Ferreira').getByRole('button', { name: 'Falta justificada' }))
+    expect(screen.getByText('1 justificadas')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Salvar frequência' }))
+
+    const reason = screen.getByLabelText(/Motivo da falta justificada de Carla Ferreira/)
+    expect(
+      await screen.findByText('Escreva o motivo de cada falta justificada antes de salvar.'),
+    ).toBeInTheDocument()
+    expect(reason).toHaveFocus()
+    expect(reason).toHaveAttribute('aria-invalid', 'true')
+    expect(db.savedRollCalls).toHaveLength(0)
+    await expectNoA11yViolations()
+
+    await user.type(reason, '  Viagem para competição ')
+    await user.click(screen.getByRole('button', { name: 'Salvar frequência' }))
+
+    await waitFor(() => expect(db.savedRollCalls).toHaveLength(1))
+    expect(db.savedRollCalls[0].attendances).toContainEqual({
+      studentId: 'student-carla',
+      status: 'excused',
+      justification: 'Viagem para competição',
+    })
+  })
+
+  it('shows a saved justification when reopening the roll call', async () => {
+    db.marks = {
+      'student-alice': 'present',
+      'student-bruno': 'present',
+      'student-carla': 'excused',
+    }
+    db.justifications = { 'student-carla': 'Viagem para competição' }
+    await openSheet()
+
+    expect(
+      row('Carla Ferreira').getByRole('button', { name: 'Falta justificada' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByLabelText(/Motivo da falta justificada de Carla Ferreira/)).toHaveValue(
+      'Viagem para competição',
+    )
   })
 
   it('shows a locked roll call as read only with the reason', async () => {

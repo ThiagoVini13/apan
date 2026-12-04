@@ -25,7 +25,6 @@ from apan.modules.reports.router import router as reports_router
 from apan.modules.roll_calls.router import router as roll_calls_router
 from apan.modules.school_years.router import router as school_years_router
 from apan.modules.students.router import router as students_router
-from apan.modules.subjects.router import router as subjects_router
 from apan.modules.users.router import router as users_router
 
 
@@ -35,7 +34,6 @@ def _api_router() -> APIRouter:
     api.include_router(auth_router)
     api.include_router(users_router)
     api.include_router(school_years_router)
-    api.include_router(subjects_router)
     api.include_router(classes_router)
     api.include_router(students_router)
     api.include_router(enrollments_router)

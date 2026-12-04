@@ -1,12 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { queryRoots } from '@/shared/api/query-roots'
 import type {
-  ItemList,
   SchoolClass,
   SchoolClassCreateInput,
   SchoolClassUpdateInput,
-  SubjectTeacher,
-  SubjectTeachersInput,
 } from '@/shared/api/types'
 import { http } from '@/shared/lib/http'
 
@@ -15,8 +12,6 @@ export const classesApi = {
   update: (id: string, data: SchoolClassUpdateInput) =>
     http.patch<SchoolClass>(`classes/${id}`, data),
   archive: (id: string) => http.post<SchoolClass>(`classes/${id}/archive`),
-  replaceSubjectTeachers: (id: string, data: SubjectTeachersInput) =>
-    http.put<ItemList<SubjectTeacher>>(`classes/${id}/subject-teachers`, data),
 }
 
 function useInvalidateClasses() {
@@ -45,13 +40,4 @@ export function useSaveClass() {
 export function useArchiveClass() {
   const invalidate = useInvalidateClasses()
   return useMutation({ mutationFn: classesApi.archive, onSuccess: invalidate })
-}
-
-export function useReplaceSubjectTeachers(classId: string) {
-  const invalidate = useInvalidateClasses()
-  return useMutation({
-    mutationFn: (data: SubjectTeachersInput) => classesApi.replaceSubjectTeachers(classId, data),
-    onSuccess: invalidate,
-    meta: { handlesErrors: true },
-  })
 }

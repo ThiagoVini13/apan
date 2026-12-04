@@ -52,33 +52,33 @@ class Seed:
         }
         return _ok(await self.api.post("/api/v1/school-years", json=body, headers=self.headers))
 
-    async def subject(self, code: str | None = None, name: str = "Matemática") -> Json:
-        body = {"code": code or f"SUB{self._next()}", "name": name}
-        return _ok(await self.api.post("/api/v1/subjects", json=body, headers=self.headers))
-
     async def school_class(
         self,
         school_year_id: str,
         name: str | None = None,
         shift: str = "morning",
         capacity: int | None = None,
+        modality: str = "Goalball",
+        division: str = "paralympic",
+        teacher_id: UUID | str | None = None,
     ) -> Json:
         body: Json = {
             "schoolYearId": school_year_id,
             "name": name or f"Turma {self._next()}",
-            "grade": "5",
+            "modality": modality,
+            "division": division,
             "shift": shift,
         }
         if capacity is not None:
             body["capacity"] = capacity
+        if teacher_id is not None:
+            body["teacherId"] = str(teacher_id)
         return _ok(await self.api.post("/api/v1/classes", json=body, headers=self.headers))
 
-    async def assign(self, class_id: str, pairs: list[tuple[str, UUID | str]]) -> Json:
-        body = {"items": [{"subjectId": s, "teacherId": str(t)} for s, t in pairs]}
+    async def assign_teacher(self, class_id: str, teacher_id: UUID | str | None) -> Json:
+        body = {"teacherId": str(teacher_id) if teacher_id is not None else None}
         return _ok(
-            await self.api.put(
-                f"/api/v1/classes/{class_id}/subject-teachers", json=body, headers=self.headers
-            ),
+            await self.api.patch(f"/api/v1/classes/{class_id}", json=body, headers=self.headers),
             200,
         )
 
@@ -105,11 +105,9 @@ class Seed:
             await self.api.post("/api/v1/students", json=body, headers=headers or self.headers)
         )
 
-    async def teacher_in_class(
-        self, class_id: str, subject_id: str
-    ) -> tuple[SeededUser, dict[str, str]]:
+    async def teacher_in_class(self, class_id: str) -> tuple[SeededUser, dict[str, str]]:
         teacher = await create_user(self.session, role=Role.TEACHER)
-        await self.assign(class_id, [(subject_id, teacher.id)])
+        await self.assign_teacher(class_id, teacher.id)
         return teacher, bearer(await login(self.api, teacher))
 
 

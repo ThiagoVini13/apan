@@ -1,6 +1,6 @@
 """Role x endpoint matrix for roll calls, reports and the dashboard.
 
-The teacher teaches ``subject`` in ``own``; ``other`` belongs to someone else.
+The teacher teaches ``own``; ``other`` belongs to someone else.
 Expected statuses are (anonymous, teacher, admin).
 """
 
@@ -17,25 +17,22 @@ PERIOD = "from=2026-11-01&to=2026-11-30"
 
 async def _world(api: AsyncClient, seed: Seed) -> dict[str, Any]:
     year = await seed.year()
-    subject = await seed.subject()
     own = await seed.school_class(year["id"], name="Própria")
     other = await seed.school_class(year["id"], name="Alheia")
-    _, teacher = await seed.teacher_in_class(own["id"], subject["id"])
-    await seed.teacher_in_class(other["id"], subject["id"])
+    _, teacher = await seed.teacher_in_class(own["id"])
+    await seed.teacher_in_class(other["id"])
     own_student = await seed.student(own["id"], enrolled_on="2026-03-02")
     other_student = await seed.student(other["id"], enrolled_on="2026-03-02")
     other_roll_call = await api.put(
         "/api/v1/roll-calls",
         json={
             "classId": other["id"],
-            "subjectId": subject["id"],
             "lessonDate": MONDAY,
             "attendances": [{"studentId": other_student["id"], "status": "present"}],
         },
         headers=seed.headers,
     )
     return {
-        "subject": subject,
         "own": own,
         "other": other,
         "own_student": own_student,
@@ -48,7 +45,6 @@ def _roll_call(w: dict[str, Any], class_key: str) -> dict[str, Any]:
     students = [w["own_student"]] if class_key == "own" else []
     return {
         "classId": w[class_key]["id"],
-        "subjectId": w["subject"]["id"],
         "lessonDate": MONDAY,
         "attendances": [{"studentId": s["id"], "status": "present"} for s in students],
     }
@@ -58,14 +54,14 @@ CASES: list[tuple[str, str, str, str | None, tuple[int, int, int]]] = [
     (
         "own sheet",
         "GET",
-        "/roll-calls/sheet?classId={own[id]}&subjectId={subject[id]}&date=" + MONDAY,
+        "/roll-calls/sheet?classId={own[id]}&date=" + MONDAY,
         None,
         (401, 200, 200),
     ),
     (
         "other sheet",
         "GET",
-        "/roll-calls/sheet?classId={other[id]}&subjectId={subject[id]}&date=" + MONDAY,
+        "/roll-calls/sheet?classId={other[id]}&date=" + MONDAY,
         None,
         (401, 404, 200),
     ),

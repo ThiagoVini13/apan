@@ -7,9 +7,12 @@ import type {
   Me,
   RollCallSheet,
   RollCallUpsertInput,
+  SchoolClass,
+  SchoolClassCreateInput,
   StudentCreateInput,
   StudentDetail,
   StudentReportRow,
+  User,
 } from '@/shared/api/types'
 import { db, sheetStudents, TODAY } from './db'
 
@@ -57,6 +60,7 @@ const summary: AttendanceSummary = {
   students: 3,
   present: 11,
   absent: 3,
+  excused: 1,
   attendanceRate: 78.6,
   atRiskStudents: 1,
   minAttendanceRate: 75,
@@ -68,9 +72,10 @@ const reportRows: StudentReportRow[] = [
     fullName: 'Alice Souza',
     enrollmentNumber: '202600001',
     classId: 'class-5a',
-    className: '5º Ano A',
+    className: 'Goalball A',
     present: 5,
     absent: 0,
+    excused: 0,
     total: 5,
     attendanceRate: 100,
     atRisk: false,
@@ -80,9 +85,10 @@ const reportRows: StudentReportRow[] = [
     fullName: 'Bruno Martins',
     enrollmentNumber: '202600002',
     classId: 'class-5a',
-    className: '5º Ano A',
+    className: 'Goalball A',
     present: 3,
     absent: 2,
+    excused: 1,
     total: 5,
     attendanceRate: 60,
     atRisk: true,
@@ -92,11 +98,12 @@ const reportRows: StudentReportRow[] = [
 const byClass: ClassReportRow[] = [
   {
     classId: 'class-5a',
-    className: '5º Ano A',
+    className: 'Goalball A',
     lessons: 5,
     students: 2,
     present: 8,
     absent: 2,
+    excused: 1,
     attendanceRate: 80,
     atRiskStudents: 1,
   },
@@ -146,16 +153,53 @@ export const handlers = [
     authed(() => HttpResponse.json({ items: [], total: 0 })),
   ),
   http.get(
-    `${API}/subjects`,
-    authed(() => HttpResponse.json(page(db.subjects))),
-  ),
-  http.get(
     `${API}/classes`,
     authed(() => HttpResponse.json(page(db.classes))),
   ),
+  http.post(
+    `${API}/classes`,
+    authed(async (_user, request) => {
+      const body = (await request.json()) as SchoolClassCreateInput
+      db.savedClasses.push(body)
+      const teacher = Object.values(db.users).find((u) => u.id === body.teacherId)
+      const created: SchoolClass = {
+        id: `class-${db.savedClasses.length}`,
+        schoolYearId: body.schoolYearId,
+        name: body.name,
+        modality: body.modality,
+        division: body.division,
+        teacherId: body.teacherId ?? null,
+        teacherName: teacher?.fullName ?? null,
+        shift: body.shift,
+        room: body.room ?? null,
+        capacity: body.capacity ?? null,
+        isActive: true,
+        studentCount: 0,
+      }
+      db.classes.push(created)
+      return HttpResponse.json(created, { status: 201 })
+    }),
+  ),
   http.get(
-    `${API}/classes/:id/subject-teachers`,
-    authed(() => HttpResponse.json({ items: db.assignments, total: db.assignments.length })),
+    `${API}/users`,
+    authed(() =>
+      HttpResponse.json(
+        page<User>(
+          Object.values(db.users)
+            .filter((u) => u.role === 'teacher')
+            .map((u) => ({
+              id: u.id,
+              email: u.email,
+              fullName: u.fullName,
+              role: u.role,
+              isActive: true,
+              mustChangePassword: false,
+              lastLoginAt: null,
+              createdAt: `${TODAY}T10:00:00Z`,
+            })),
+        ),
+      ),
+    ),
   ),
 
   http.get(
@@ -175,9 +219,8 @@ export const handlers = [
         pendingRollCalls: [
           {
             classId: 'class-5a',
-            className: '5º Ano A',
-            subjectId: 'subject-math',
-            subjectName: 'Matemática',
+            className: 'Goalball A',
+            modality: 'Goalball',
             teacherId: 'user-teacher',
             teacherName: 'Ana Professora',
           },
@@ -187,7 +230,7 @@ export const handlers = [
             studentId: 'student-bruno',
             fullName: 'Bruno Martins',
             classId: 'class-5a',
-            className: '5º Ano A',
+            className: 'Goalball A',
             attendanceRate: 60,
           },
         ],
@@ -201,7 +244,6 @@ export const handlers = [
       const url = new URL(request.url)
       return HttpResponse.json<RollCallSheet>({
         classId: url.searchParams.get('classId') ?? '',
-        subjectId: url.searchParams.get('subjectId') ?? '',
         lessonDate: url.searchParams.get('date') ?? TODAY,
         rollCallId: db.rollCallId,
         notes: db.notes,
@@ -218,21 +260,27 @@ export const handlers = [
       db.savedRollCalls.push(body)
       db.rollCallId = 'roll-call-1'
       db.notes = body.notes ?? null
-      for (const mark of body.attendances) db.marks[mark.studentId] = mark.status
-      const present = body.attendances.filter((a) => a.status === 'present').length
+      for (const mark of body.attendances) {
+        db.marks[mark.studentId] = mark.status
+        if (mark.justification) db.justifications[mark.studentId] = mark.justification
+      }
+      const count = (status: string) => body.attendances.filter((a) => a.status === status).length
       return HttpResponse.json({
         id: db.rollCallId,
         classId: body.classId,
-        subjectId: body.subjectId,
         lessonDate: body.lessonDate,
         notes: body.notes,
         takenById: user.id,
         updatedById: user.id,
         createdAt: `${TODAY}T10:00:00Z`,
         updatedAt: `${TODAY}T10:00:00Z`,
-        presentCount: present,
-        absentCount: body.attendances.length - present,
-        attendances: body.attendances,
+        presentCount: count('present'),
+        absentCount: count('absent'),
+        excusedCount: count('excused'),
+        attendances: body.attendances.map((a) => ({
+          ...a,
+          justification: a.justification ?? null,
+        })),
       })
     }),
   ),
