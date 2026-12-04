@@ -13,7 +13,6 @@ import { ReportsPage } from '@/features/reports'
 import { RollCallPage } from '@/features/roll-call'
 import { SchoolYearsPage } from '@/features/school-years'
 import { StudentCreateRoute, StudentEditRoute, StudentsPage } from '@/features/students'
-import { SubjectsPage } from '@/features/subjects'
 import { UsersPage } from '@/features/users'
 import { RequireAuth, RequireRole } from '@/shared/session/guards'
 import { LoadingList } from '@/shared/ui/States'
@@ -59,7 +58,6 @@ export const routes: RouteObject[] = [
               { index: true, element: page(<AdminHomePage />) },
               { path: 'users', element: page(<UsersPage />) },
               { path: 'classes', element: page(<ClassesPage />) },
-              { path: 'subjects', element: page(<SubjectsPage />) },
               { path: 'school-years', element: page(<SchoolYearsPage />) },
               { path: 'audit', element: page(<AuditPage />) },
             ],

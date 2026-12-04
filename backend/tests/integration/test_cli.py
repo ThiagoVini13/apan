@@ -66,6 +66,7 @@ async def test_seed_demo_builds_a_consistent_dataset(db_session: AsyncSession) -
     from sqlalchemy import func
 
     from apan.modules.enrollments.models import Enrollment
+    from apan.modules.roll_calls.models import AttendanceRecord
     from apan.modules.students.models import Student
     from apan.seed import seed_demo
 
@@ -80,5 +81,11 @@ async def test_seed_demo_builds_a_consistent_dataset(db_session: AsyncSession) -
         select(func.count()).select_from(Enrollment).where(Enrollment.status == "active")
     )
     assert result.students == students == active == 15
-    # 9 school days between 2026-11-10 and 2026-11-23, 5 lessons per day (2 + 2 + 1 subjects).
-    assert result.roll_calls == 9 * 5
+    # 9 school days between 2026-11-10 and 2026-11-23, one roll call per class and day.
+    assert result.roll_calls == 9 * 3
+    excused = await db_session.scalar(
+        select(func.count())
+        .select_from(AttendanceRecord)
+        .where(AttendanceRecord.status == "excused", AttendanceRecord.justification.is_not(None))
+    )
+    assert excused == 2 * 3

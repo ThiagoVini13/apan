@@ -14,7 +14,6 @@ function query(params: ReportParams) {
     from: params.from,
     to: params.to,
     classId: params.classId,
-    subjectId: params.subjectId,
   }
 }
 

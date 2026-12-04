@@ -88,6 +88,9 @@ export function ClassChart({ rows }: { rows: ClassReportRow[] }) {
                 Faltas
               </th>
               <th scope="col" className={tableClasses.th}>
+                Justificadas
+              </th>
+              <th scope="col" className={tableClasses.th}>
                 Frequência
               </th>
               <th scope="col" className={tableClasses.th}>
@@ -105,6 +108,7 @@ export function ClassChart({ rows }: { rows: ClassReportRow[] }) {
                 <td className={`${tableClasses.td} tabular-nums`}>{row.students}</td>
                 <td className={`${tableClasses.td} tabular-nums`}>{row.present}</td>
                 <td className={`${tableClasses.td} tabular-nums`}>{row.absent}</td>
+                <td className={`${tableClasses.td} tabular-nums`}>{row.excused}</td>
                 <td className={tableClasses.td}>
                   <AttendanceRateBadge rate={row.attendanceRate} />
                 </td>

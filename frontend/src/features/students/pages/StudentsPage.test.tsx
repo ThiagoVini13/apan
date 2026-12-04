@@ -1,8 +1,12 @@
 import { screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { expectNoA11yViolations } from '@/test/a11y'
 import { db, teacher } from '@/test/db'
 import { renderApp } from '@/test/render'
+
+beforeAll(async () => {
+  await import('./StudentsPage')
+})
 
 describe('students page', () => {
   it('lists students with their class and attendance', async () => {

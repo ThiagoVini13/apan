@@ -32,21 +32,21 @@ Sistema web de controle de frequência escolar.
 
 ## 2. Stack (não adicionar libs fora desta lista sem aprovação)
 
-| Necessidade | Lib |
-|---|---|
-| Build / dev server | **Vite** |
-| UI | **React 18+** com **TypeScript estrito** (`strict: true`, sem `any`) |
-| Rotas | **React Router v6/v7** (data router, `createBrowserRouter`) |
-| Dados do servidor, cache, mutations | **TanStack Query v5** |
-| Formulários | **React Hook Form** + **Zod** (`@hookform/resolvers/zod`) |
-| Estado global de UI | **Zustand** (somente UI/preferências, nunca dados do servidor) |
-| Estilo | **Tailwind CSS** + **Radix UI primitives** (padrão shadcn/ui) |
-| HTTP | **ky** (wrapper único em `shared/lib/http.ts`) |
-| Datas | **date-fns** com locale `pt-BR` |
-| Gráficos | **Recharts** (ou SVG próprio para donut/barras simples) |
-| Testes | **Vitest** + **Testing Library** + **MSW** + **vitest-axe** |
-| Lint / format | **ESLint** (typescript-eslint, react-hooks, jsx-a11y strict, import) + **Prettier** |
-| Tipos da API | **openapi-typescript** (se houver OpenAPI) ou schemas Zod em `api/` |
+| Necessidade                         | Lib                                                                                 |
+| ----------------------------------- | ----------------------------------------------------------------------------------- |
+| Build / dev server                  | **Vite**                                                                            |
+| UI                                  | **React 18+** com **TypeScript estrito** (`strict: true`, sem `any`)                |
+| Rotas                               | **React Router v6/v7** (data router, `createBrowserRouter`)                         |
+| Dados do servidor, cache, mutations | **TanStack Query v5**                                                               |
+| Formulários                         | **React Hook Form** + **Zod** (`@hookform/resolvers/zod`)                           |
+| Estado global de UI                 | **Zustand** (somente UI/preferências, nunca dados do servidor)                      |
+| Estilo                              | **Tailwind CSS** + **Radix UI primitives** (padrão shadcn/ui)                       |
+| HTTP                                | **ky** (wrapper único em `shared/lib/http.ts`)                                      |
+| Datas                               | **date-fns** com locale `pt-BR`                                                     |
+| Gráficos                            | **Recharts** (ou SVG próprio para donut/barras simples)                             |
+| Testes                              | **Vitest** + **Testing Library** + **MSW** + **vitest-axe**                         |
+| Lint / format                       | **ESLint** (typescript-eslint, react-hooks, jsx-a11y strict, import) + **Prettier** |
+| Tipos da API                        | **openapi-typescript** (se houver OpenAPI) ou schemas Zod em `api/`                 |
 
 **Não usar:** Redux, MobX, Context API para dados do servidor, `useEffect` para buscar dados, `fetch`/`axios` direto nos componentes, CSS-in-JS, bibliotecas de componentes pesadas (MUI/Ant), moment.js.
 
@@ -127,14 +127,15 @@ src/
 Funções puras, tipadas, sem React. Um único lugar que conhece URLs.
 
 ```ts
-import { http } from '@/shared/lib/http';
-import type { Student, StudentInput, StudentsFilters } from '../types';
+import { http } from "@/shared/lib/http";
+import type { Student, StudentInput, StudentsFilters } from "../types";
 
 export const studentsApi = {
   list: (filters: StudentsFilters) =>
-    http.get('students', { searchParams: filters }).json<Student[]>(),
+    http.get("students", { searchParams: filters }).json<Student[]>(),
   get: (id: number) => http.get(`students/${id}`).json<Student>(),
-  create: (data: StudentInput) => http.post('students', { json: data }).json<Student>(),
+  create: (data: StudentInput) =>
+    http.post("students", { json: data }).json<Student>(),
   update: (id: number, data: StudentInput) =>
     http.put(`students/${id}`, { json: data }).json<Student>(),
 };
@@ -149,10 +150,11 @@ Factory hierárquica por feature. **Proibido** montar arrays de key inline.
 
 ```ts
 export const studentsKeys = {
-  all: ['students'] as const,
-  lists: () => [...studentsKeys.all, 'list'] as const,
-  list: (filters: StudentsFilters) => [...studentsKeys.lists(), filters] as const,
-  details: () => [...studentsKeys.all, 'detail'] as const,
+  all: ["students"] as const,
+  lists: () => [...studentsKeys.all, "list"] as const,
+  list: (filters: StudentsFilters) =>
+    [...studentsKeys.lists(), filters] as const,
+  details: () => [...studentsKeys.all, "detail"] as const,
   detail: (id: number) => [...studentsKeys.details(), id] as const,
 };
 ```
@@ -182,6 +184,7 @@ export function useSaveStudent() {
 ```
 
 **Invalidações obrigatórias do domínio:**
+
 - salvar chamada → invalida `dashboard`, `roll-calls`, `reports`, `students` (a frequência individual muda);
 - salvar aluno → invalida `students` e `classes` (contagem).
 
@@ -221,15 +224,15 @@ export function useSaveStudent() {
 
 ### 4.8 Estado
 
-| Tipo de estado | Onde vive |
-|---|---|
-| Dados do servidor | TanStack Query (nunca copiar para Zustand/useState) |
-| Filtros, período, turma selecionada | URL (`searchParams`) |
-| Rascunho de chamada (marcações, anotações) | Estado local da `RollCallPage` (`useReducer`), enviado no "Salvar" |
-| Tema (`light` / `dark` / `system`) | `theme.store.ts` |
-| Preferências (`rollCallMode`, `showAvatars`) | `preferences.store.ts` (Zustand + `persist`) |
-| Sessão/perfil | Query `useSession` + `RequireRole` |
-| Estado efêmero de componente | `useState` local |
+| Tipo de estado                               | Onde vive                                                          |
+| -------------------------------------------- | ------------------------------------------------------------------ |
+| Dados do servidor                            | TanStack Query (nunca copiar para Zustand/useState)                |
+| Filtros, período, turma selecionada          | URL (`searchParams`)                                               |
+| Rascunho de chamada (marcações, anotações)   | Estado local da `RollCallPage` (`useReducer`), enviado no "Salvar" |
+| Tema (`light` / `dark` / `system`)           | `theme.store.ts`                                                   |
+| Preferências (`rollCallMode`, `showAvatars`) | `preferences.store.ts` (Zustand + `persist`)                       |
+| Sessão/perfil                                | Query `useSession` + `RequireRole`                                 |
+| Estado efêmero de componente                 | `useState` local                                                   |
 
 - Alterações não salvas na chamada: `useBlocker` (React Router) com confirmação.
 - Toasts: um único `Toaster` em `app/providers.tsx`, acionado por `notify.success/warn/error`.
@@ -255,43 +258,43 @@ export function useSaveStudent() {
 
 ### 5.1 O que é inglês e o que é português
 
-| Em **inglês** | Em **português (pt-BR)** |
-|---|---|
-| Identificadores, funções, hooks, tipos, enums | Texto visível na tela (títulos, labels, botões, placeholders) |
-| Nomes de arquivos e pastas | Mensagens de validação dos schemas Zod |
-| Rotas/URLs e query params | `aria-label`, `aria-describedby` e demais textos para leitores de tela |
-| Campos e códigos de erro da API | Mensagens de toast, erro e estado vazio |
-| Valores de enum (`'present'`, `'morning'`, `'teacher'`) | `<title>` das páginas |
-| Mensagens de commit, títulos de PR, nomes de branch | Locale de formatação (`pt-BR`) e `<html lang="pt-BR">` |
-| Descrições de testes (`describe`/`it`) | |
+| Em **inglês**                                           | Em **português (pt-BR)**                                               |
+| ------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Identificadores, funções, hooks, tipos, enums           | Texto visível na tela (títulos, labels, botões, placeholders)          |
+| Nomes de arquivos e pastas                              | Mensagens de validação dos schemas Zod                                 |
+| Rotas/URLs e query params                               | `aria-label`, `aria-describedby` e demais textos para leitores de tela |
+| Campos e códigos de erro da API                         | Mensagens de toast, erro e estado vazio                                |
+| Valores de enum (`'present'`, `'morning'`, `'teacher'`) | `<title>` das páginas                                                  |
+| Mensagens de commit, títulos de PR, nomes de branch     | Locale de formatação (`pt-BR`) e `<html lang="pt-BR">`                 |
+| Descrições de testes (`describe`/`it`)                  |                                                                        |
 
 - **Valores de domínio nunca são exibidos diretamente.** Cada enum tem um mapa de rótulos em pt-BR (`labels.ts`):
 
 ```ts
 export const shiftLabels: Record<Shift, string> = {
-  morning: 'Manhã',
-  afternoon: 'Tarde',
-  evening: 'Noite',
+  morning: "Manhã",
+  afternoon: "Tarde",
+  evening: "Noite",
 };
 ```
 
 - Textos repetidos em mais de um lugar vão para um `messages.ts` da feature.
-- Termos do domínio: `SchoolClass` (turma; `Class` é palavra reservada), `Student`, `RollCall`, `Attendance`, `AttendanceStatus = 'present' | 'absent'`, `Shift`, `Subject`, `enrollmentNumber`, `guardianName`, `guardianPhone`.
+- Termos do domínio: `SchoolClass` (turma; `Class` é palavra reservada), `Student`, `RollCall`, `Attendance`, `AttendanceStatus = 'present' | 'absent' | 'excused'`, `Shift`, `Division = 'olympic' | 'paralympic'`, `modality`, `enrollmentNumber`, `guardianName`, `guardianPhone`.
 
 ### 5.2 Padrões de nomes
 
-| Item | Padrão | Exemplo |
-|---|---|---|
-| Componentes, tipos, schemas Zod | PascalCase | `StudentFormDialog`, `StudentSchema` |
-| Hooks | `use` + PascalCase | `useStudents`, `useSaveRollCall` |
-| Funções, variáveis | camelCase | `calculateAge` |
-| Constantes | UPPER_SNAKE_CASE | `MIN_ATTENDANCE_RATE` |
-| Arquivos de componente | PascalCase | `StudentsTable.tsx` |
-| Arquivos não-componente | kebab-case com sufixo de papel | `students.api.ts`, `student.schema.ts`, `theme.store.ts` |
-| Pastas | kebab-case | `features/roll-call` |
-| Testes | ao lado do arquivo | `StudentsTable.test.tsx`, `age.test.ts` |
-| Handlers | `handleX` (definição) / `onX` (prop) | `handleSubmit`, `onSelect` |
-| Booleanos | prefixo `is/has/can/should` | `isPending`, `hasFilters` |
+| Item                            | Padrão                               | Exemplo                                                  |
+| ------------------------------- | ------------------------------------ | -------------------------------------------------------- |
+| Componentes, tipos, schemas Zod | PascalCase                           | `StudentFormDialog`, `StudentSchema`                     |
+| Hooks                           | `use` + PascalCase                   | `useStudents`, `useSaveRollCall`                         |
+| Funções, variáveis              | camelCase                            | `calculateAge`                                           |
+| Constantes                      | UPPER_SNAKE_CASE                     | `MIN_ATTENDANCE_RATE`                                    |
+| Arquivos de componente          | PascalCase                           | `StudentsTable.tsx`                                      |
+| Arquivos não-componente         | kebab-case com sufixo de papel       | `students.api.ts`, `student.schema.ts`, `theme.store.ts` |
+| Pastas                          | kebab-case                           | `features/roll-call`                                     |
+| Testes                          | ao lado do arquivo                   | `StudentsTable.test.tsx`, `age.test.ts`                  |
+| Handlers                        | `handleX` (definição) / `onX` (prop) | `handleSubmit`, `onSelect`                               |
+| Booleanos                       | prefixo `is/has/can/should`          | `isPending`, `hasFilters`                                |
 
 ---
 
@@ -316,21 +319,21 @@ export const shiftLabels: Record<Shift, string> = {
 
 Valores iniciais (devem ser **validados com verificador de contraste** antes de uso e ajustados se necessário):
 
-| Token | Claro | Escuro |
-|---|---|---|
-| `bg` | `#F4F6F9` | `#0F141B` |
-| `surface` | `#FFFFFF` | `#171D26` |
-| `line` | `#E2E6EC` | `#2A3340` |
-| `line-strong` (bordas de input) | `#8A94A3` | `#6B7686` |
-| `fg` | `#14181F` | `#E8ECF2` |
-| `fg-muted` | `#4B5563` | `#A3ADBB` |
-| `primary` (preenchimento) | `#1A56DB` | `#2F6FED` |
-| `primary-fg` | `#FFFFFF` | `#FFFFFF` |
-| `primary-text` (links/ícones) | `#1A56DB` | `#8AB4FF` |
-| `success` / `success-bg` | `#057A55` / `#E6F4EC` | `#4ADE9B` / `#0F2A20` |
-| `danger` / `danger-bg` | `#C81E1E` / `#FDECEC` | `#FF8A8A` / `#301616` |
-| `warning` / `warning-bg` | `#B84300` / `#FDF0E6` | `#FFB27A` / `#33210F` |
-| `focus-ring` | `#1A56DB` | `#8AB4FF` |
+| Token                           | Claro                 | Escuro                |
+| ------------------------------- | --------------------- | --------------------- |
+| `bg`                            | `#F4F6F9`             | `#0F141B`             |
+| `surface`                       | `#FFFFFF`             | `#171D26`             |
+| `line`                          | `#E2E6EC`             | `#2A3340`             |
+| `line-strong` (bordas de input) | `#8A94A3`             | `#6B7686`             |
+| `fg`                            | `#14181F`             | `#E8ECF2`             |
+| `fg-muted`                      | `#4B5563`             | `#A3ADBB`             |
+| `primary` (preenchimento)       | `#1A56DB`             | `#2F6FED`             |
+| `primary-fg`                    | `#FFFFFF`             | `#FFFFFF`             |
+| `primary-text` (links/ícones)   | `#1A56DB`             | `#8AB4FF`             |
+| `success` / `success-bg`        | `#057A55` / `#E6F4EC` | `#4ADE9B` / `#0F2A20` |
+| `danger` / `danger-bg`          | `#C81E1E` / `#FDECEC` | `#FF8A8A` / `#301616` |
+| `warning` / `warning-bg`        | `#B84300` / `#FDF0E6` | `#FFB27A` / `#33210F` |
+| `focus-ring`                    | `#1A56DB`             | `#8AB4FF`             |
 
 ```css
 :root {
@@ -359,10 +362,11 @@ Valores iniciais (devem ser **validados com verificador de contraste** antes de 
 <script>
   (function () {
     try {
-      var stored = localStorage.getItem('apan-theme');
-      var prefersDark = matchMedia('(prefers-color-scheme: dark)').matches;
-      var isDark = stored === 'dark' || ((!stored || stored === 'system') && prefersDark);
-      document.documentElement.classList.toggle('dark', isDark);
+      var stored = localStorage.getItem("apan-theme");
+      var prefersDark = matchMedia("(prefers-color-scheme: dark)").matches;
+      var isDark =
+        stored === "dark" || ((!stored || stored === "system") && prefersDark);
+      document.documentElement.classList.toggle("dark", isDark);
     } catch (e) {}
   })();
 </script>
@@ -414,7 +418,7 @@ Acessibilidade é requisito de aceite, não melhoria futura. Um PR que quebra qu
 
 ### 8.3 Compreensível
 
-- **Rótulos e instruções (3.3.2):** todo input tem `<label>` visível associado; obrigatoriedade indicada em texto ("Campos com * são obrigatórios").
+- **Rótulos e instruções (3.3.2):** todo input tem `<label>` visível associado; obrigatoriedade indicada em texto ("Campos com \* são obrigatórios").
 - **Identificação e sugestão de erro (3.3.1, 3.3.3):** erro em texto, junto ao campo, com ícone, via `aria-invalid` + `aria-describedby`, dizendo **o que corrigir**; foco no primeiro campo inválido ao submeter.
 - **Prevenção de erro (3.3.4):** ações que alteram dados importantes confirmam ou permitem revisar; alterações não salvas na chamada pedem confirmação ao sair.
 - **Consistência (3.2.3, 3.2.4):** navegação e componentes iguais em todas as telas; nenhuma mudança de contexto automática ao focar/alterar um campo.
@@ -461,12 +465,12 @@ Acessibilidade é requisito de aceite, não melhoria futura. Um PR que quebra qu
 
 ## 11. Testes
 
-| Tipo | Ferramenta | O que cobrir |
-|---|---|---|
-| Unitário | Vitest | Funções puras: idade, máscara de telefone, dias letivos, schemas Zod |
-| Componente | Testing Library + vitest-axe | Interações por `getByRole`; loading/erro/vazio; sem violações axe nos dois temas |
-| Integração de feature | RTL + MSW | Fluxos: cadastrar aluno, salvar chamada, filtrar relatório |
-| E2E (fase 2) | Playwright + axe | Caminho crítico: login → chamada → relatório |
+| Tipo                  | Ferramenta                   | O que cobrir                                                                     |
+| --------------------- | ---------------------------- | -------------------------------------------------------------------------------- |
+| Unitário              | Vitest                       | Funções puras: idade, máscara de telefone, dias letivos, schemas Zod             |
+| Componente            | Testing Library + vitest-axe | Interações por `getByRole`; loading/erro/vazio; sem violações axe nos dois temas |
+| Integração de feature | RTL + MSW                    | Fluxos: cadastrar aluno, salvar chamada, filtrar relatório                       |
+| E2E (fase 2)          | Playwright + axe             | Caminho crítico: login → chamada → relatório                                     |
 
 - Descrições de teste em inglês (`it('shows an error when the end date is before the start date')`); textos consultados na tela em pt-BR.
 - Mock de rede **somente com MSW** (handlers em `src/test/handlers`), nunca mockando `ky`/hooks.
@@ -486,6 +490,7 @@ Acessibilidade é requisito de aceite, não melhoria futura. Um PR que quebra qu
 ### Checklist de PR
 
 **Acessibilidade (bloqueante)**
+
 - [ ] Operável só com teclado, foco visível e na ordem certa
 - [ ] Contraste AA nos dois temas (texto 4,5:1; não textual 3:1)
 - [ ] Nenhum estado depende só de cor
@@ -494,10 +499,12 @@ Acessibilidade é requisito de aceite, não melhoria futura. Um PR que quebra qu
 - [ ] `prefers-reduced-motion` respeitado; `<title>` e foco na navegação corretos
 
 **Tema**
+
 - [ ] Só tokens semânticos; nenhuma cor fixa nem `dark:` solto
 - [ ] Verificado em claro e escuro
 
 **Código**
+
 - [ ] Todo o código em inglês; apenas texto de UI em pt-BR (via `labels.ts`/schemas)
 - [ ] Sem comentários desnecessários, sem código comentado, sem `console.log`
 - [ ] Respeita as regras de dependência entre pastas (seção 3)

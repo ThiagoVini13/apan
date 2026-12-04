@@ -128,8 +128,7 @@ async def test_teacher_sees_only_enrollments_of_own_classes(api: AsyncClient, se
     year = await seed.year()
     mine = await seed.school_class(year["id"], name="Minha")
     other = await seed.school_class(year["id"], name="Outra")
-    subject = await seed.subject()
-    _, teacher = await seed.teacher_in_class(mine["id"], subject["id"])
+    _, teacher = await seed.teacher_in_class(mine["id"])
     await seed.student(mine["id"])
     foreign = await seed.student(other["id"])
 

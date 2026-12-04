@@ -3,11 +3,10 @@ import type {
   Me,
   RollCallUpsertInput,
   SchoolClass,
+  SchoolClassCreateInput,
   SchoolYear,
   SheetStudent,
   Student,
-  Subject,
-  SubjectTeacher,
 } from '@/shared/api/types'
 
 export const TODAY = new Date().toISOString().slice(0, 10)
@@ -38,15 +37,16 @@ const year: SchoolYear = {
   isCurrent: true,
 }
 
-const subject: Subject = { id: 'subject-math', name: 'Matemática', code: 'MAT' }
-
 const schoolClass: SchoolClass = {
   id: 'class-5a',
   schoolYearId: year.id,
-  name: '5º Ano A',
-  grade: '5',
+  name: 'Goalball A',
+  modality: 'Goalball',
+  division: 'paralympic',
+  teacherId: teacher.id,
+  teacherName: teacher.fullName,
   shift: 'morning',
-  room: 'Sala 1',
+  room: 'Quadra 1',
   capacity: 30,
   isActive: true,
   studentCount: 3,
@@ -67,15 +67,15 @@ function student(id: string, fullName: string, enrollmentNumber: string): Studen
 type Db = {
   users: Record<string, Me>
   years: SchoolYear[]
-  subjects: Subject[]
   classes: SchoolClass[]
-  assignments: SubjectTeacher[]
   students: Student[]
   marks: Record<string, AttendanceStatus>
+  justifications: Record<string, string>
   notes: string | null
   rollCallId: string | null
   savedRollCalls: RollCallUpsertInput[]
   createdStudents: unknown[]
+  savedClasses: SchoolClassCreateInput[]
   sheetEditable: boolean
 }
 
@@ -83,27 +83,19 @@ function initialDb(): Db {
   return {
     users: { [admin.email]: admin, [teacher.email]: teacher },
     years: [year],
-    subjects: [subject],
     classes: [schoolClass],
-    assignments: [
-      {
-        subjectId: subject.id,
-        subjectName: subject.name,
-        subjectCode: subject.code,
-        teacherId: teacher.id,
-        teacherName: teacher.fullName,
-      },
-    ],
     students: [
       student('student-bruno', 'Bruno Martins', '202600002'),
       student('student-alice', 'Alice Souza', '202600001'),
       student('student-carla', 'Carla Ferreira', '202600003'),
     ],
     marks: {},
+    justifications: {},
     notes: null,
     rollCallId: null,
     savedRollCalls: [],
     createdStudents: [],
+    savedClasses: [],
     sheetEditable: true,
   }
 }
@@ -122,5 +114,6 @@ export function sheetStudents(): SheetStudent[] {
       fullName: s.fullName,
       enrollmentNumber: s.enrollmentNumber,
       status: db.marks[s.id] ?? null,
+      justification: db.justifications[s.id] ?? null,
     }))
 }

@@ -1,4 +1,4 @@
-import { useClassOptions, useCurrentSchoolYear, useSubjectOptions } from '@/shared/api/reference'
+import { useClassOptions, useCurrentSchoolYear } from '@/shared/api/reference'
 import type { ExportFormat } from '@/shared/api/types'
 import { useDocumentTitle } from '@/shared/hooks/useDocumentTitle'
 import { useSearchParamsState } from '@/shared/hooks/useSearchParamsState'
@@ -6,7 +6,7 @@ import { cn } from '@/shared/lib/cn'
 import { MIN_ATTENDANCE_RATE } from '@/shared/lib/constants'
 import { isIsoDate, todayIso } from '@/shared/lib/date'
 import { formatDate, formatPercent } from '@/shared/lib/format'
-import { shiftLabels } from '@/shared/lib/labels'
+import { divisionLabels, shiftLabels } from '@/shared/lib/labels'
 import { AttendanceRateBadge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
 import { Field, Input, Select } from '@/shared/ui/Field'
@@ -27,14 +27,13 @@ import { ClassChart } from '../components/ClassChart'
 import { defaultPeriod, periodShortcuts } from '../lib/periods'
 import type { ReportParams } from '../types'
 
-const KEYS = ['from', 'to', 'classId', 'subjectId', 'risk'] as const
+const KEYS = ['from', 'to', 'classId', 'risk'] as const
 
 export default function ReportsPage() {
   useDocumentTitle('Relatórios')
   const today = todayIso()
   const [params, setParams] = useSearchParamsState(KEYS)
   const classes = useClassOptions()
-  const subjects = useSubjectOptions()
   const year = useCurrentSchoolYear()
   const terms = useTerms(year.data?.id)
   const exportReport = useExportReport()
@@ -46,7 +45,7 @@ export default function ReportsPage() {
 
   const reportParams: ReportParams | null = rangeError
     ? null
-    : { from, to, classId: params.classId || undefined, subjectId: params.subjectId || undefined }
+    : { from, to, classId: params.classId || undefined }
 
   const summary = useReportSummary(reportParams)
   const students = useReportStudents(reportParams)
@@ -67,7 +66,7 @@ export default function ReportsPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Relatórios"
-        description="Frequência total por período, turma e disciplina."
+        description="Frequência por período e turma. Faltas justificadas não entram no cálculo."
         actions={
           <>
             <Button
@@ -123,23 +122,7 @@ export default function ReportsPage() {
                 <option value="">Todas as turmas</option>
                 {classes.data?.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.name} · {shiftLabels[c.shift]}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </Field>
-          <Field label="Disciplina">
-            {(props) => (
-              <Select
-                {...props}
-                value={params.subjectId}
-                onChange={(event) => setParams({ subjectId: event.target.value })}
-              >
-                <option value="">Todas as disciplinas</option>
-                {subjects.data?.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
+                    {c.name} · {divisionLabels[c.division]} · {shiftLabels[c.shift]}
                   </option>
                 ))}
               </Select>
@@ -193,6 +176,11 @@ export default function ReportsPage() {
               label="Presenças"
               value={summary.data.present}
               hint={`Faltas: ${summary.data.absent}`}
+            />
+            <Stat
+              label="Faltas justificadas"
+              value={summary.data.excused}
+              hint="Não contam no cálculo da frequência"
             />
             <Stat
               label="Aulas registradas"
@@ -267,7 +255,10 @@ export default function ReportsPage() {
                       Faltas
                     </th>
                     <th scope="col" className={tableClasses.th}>
-                      Aulas
+                      Justificadas
+                    </th>
+                    <th scope="col" className={tableClasses.th}>
+                      Aulas computadas
                     </th>
                     <th scope="col" className={tableClasses.th}>
                       Frequência
@@ -286,6 +277,7 @@ export default function ReportsPage() {
                       <td className={tableClasses.td}>{row.className}</td>
                       <td className={cn(tableClasses.td, 'tabular-nums')}>{row.present}</td>
                       <td className={cn(tableClasses.td, 'tabular-nums')}>{row.absent}</td>
+                      <td className={cn(tableClasses.td, 'tabular-nums')}>{row.excused}</td>
                       <td className={cn(tableClasses.td, 'tabular-nums')}>{row.total}</td>
                       <td className={tableClasses.td}>
                         <AttendanceRateBadge rate={row.attendanceRate} />

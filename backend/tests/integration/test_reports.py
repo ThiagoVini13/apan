@@ -17,12 +17,12 @@ REPORTS = "/api/v1/reports/attendance"
 PERIOD = {"from": "2026-11-01", "to": "2026-11-30"}
 # Mon..Fri of the week of 2026-11-16, plus Monday 23.
 LESSON_DAYS = ["2026-11-16", "2026-11-17", "2026-11-18", "2026-11-19", "2026-11-23"]
+TRIP = "Viagem para competição"
 
 
 @dataclass
 class World:
     year: dict[str, Any]
-    subject: dict[str, Any]
     class_a: dict[str, Any]
     class_b: dict[str, Any]
     teacher_a: dict[str, str]
@@ -33,24 +33,27 @@ async def _take(
     api: AsyncClient,
     seed: Seed,
     school_class: dict[str, Any],
-    subject_id: str,
     day: str,
     absent: set[str],
     students: dict[str, dict[str, Any]],
     notes: str | None = None,
+    excused: set[str] | frozenset[str] = frozenset(),
 ) -> None:
     members = [s for s in students.values() if s["currentClassId"] == school_class["id"]]
+
+    def mark(student: dict[str, Any]) -> dict[str, Any]:
+        if student["fullName"] in excused:
+            return {"studentId": student["id"], "status": "excused", "justification": TRIP}
+        status = "absent" if student["fullName"] in absent else "present"
+        return {"studentId": student["id"], "status": status}
+
     response = await api.put(
         "/api/v1/roll-calls",
         json={
             "classId": school_class["id"],
-            "subjectId": subject_id,
             "lessonDate": day,
             "notes": notes,
-            "attendances": [
-                {"studentId": s["id"], "status": "absent" if s["fullName"] in absent else "present"}
-                for s in members
-            ],
+            "attendances": [mark(s) for s in members],
         },
         headers=seed.headers,
     )
@@ -59,28 +62,34 @@ async def _take(
 
 async def _world(api: AsyncClient, seed: Seed) -> World:
     year = await seed.year()
-    subject = await seed.subject(name="Matemática")
-    class_a = await seed.school_class(year["id"], name="5º Ano A")
-    class_b = await seed.school_class(year["id"], name="6º Ano B")
-    _, teacher_a = await seed.teacher_in_class(class_a["id"], subject["id"])
-    await seed.teacher_in_class(class_b["id"], subject["id"])
+    class_a = await seed.school_class(year["id"], name="Goalball A", modality="Goalball")
+    class_b = await seed.school_class(
+        year["id"], name="Corrida B", modality="Corrida", division="olympic"
+    )
+    _, teacher_a = await seed.teacher_in_class(class_a["id"])
+    await seed.teacher_in_class(class_b["id"])
     students = {}
     for name, school_class in [("Ana", class_a), ("=1+1 Bia", class_a), ("Caio", class_b)]:
         students[name] = await seed.student(
             school_class["id"], full_name=name, enrolled_on="2026-03-02"
         )
 
-    # Ana: always present (5/5). Bia: absent 2 of 5 (60%). Caio: absent 1 of 4 (75%).
+    # Ana: always present (5/5). Bia: absent 2 of 5 (60%).
+    # Caio: absent 1 of 4 counted lessons (75%); the excused 5th lesson does not count.
     for index, day in enumerate(LESSON_DAYS):
         absent_a = {"=1+1 Bia"} if index in (1, 3) else set()
+        await _take(api, seed, class_a, day, absent_a, students, notes=f"Aula {index + 1}")
+    for index, day in enumerate(LESSON_DAYS):
         await _take(
-            api, seed, class_a, subject["id"], day, absent_a, students, notes=f"Aula {index + 1}"
+            api,
+            seed,
+            class_b,
+            day,
+            {"Caio"} if index == 0 else set(),
+            students,
+            excused={"Caio"} if index == 4 else set(),
         )
-    for index, day in enumerate(LESSON_DAYS[:4]):
-        await _take(
-            api, seed, class_b, subject["id"], day, {"Caio"} if index == 0 else set(), students
-        )
-    return World(year, subject, class_a, class_b, teacher_a, students)
+    return World(year, class_a, class_b, teacher_a, students)
 
 
 async def test_report_by_student(api: AsyncClient, seed: Seed) -> None:
@@ -89,7 +98,7 @@ async def test_report_by_student(api: AsyncClient, seed: Seed) -> None:
     response = await api.get(f"{REPORTS}/students", params=PERIOD, headers=seed.headers)
 
     rows = {r["fullName"]: r for r in response.json()["items"]}
-    assert [r["fullName"] for r in response.json()["items"]] == ["=1+1 Bia", "Ana", "Caio"]
+    assert [r["fullName"] for r in response.json()["items"]] == ["Caio", "=1+1 Bia", "Ana"]
     assert (rows["Ana"]["present"], rows["Ana"]["absent"], rows["Ana"]["attendanceRate"]) == (
         5,
         0,
@@ -97,7 +106,9 @@ async def test_report_by_student(api: AsyncClient, seed: Seed) -> None:
     )
     assert (rows["=1+1 Bia"]["attendanceRate"], rows["=1+1 Bia"]["atRisk"]) == (60.0, True)
     assert (rows["Caio"]["attendanceRate"], rows["Caio"]["atRisk"]) == (75.0, False)
-    assert rows["Caio"]["className"] == "6º Ano B"
+    caio = rows["Caio"]
+    assert (caio["present"], caio["absent"], caio["excused"], caio["total"]) == (3, 1, 1, 4)
+    assert rows["Caio"]["className"] == "Corrida B"
 
 
 async def test_period_filter(api: AsyncClient, seed: Seed) -> None:
@@ -109,8 +120,10 @@ async def test_period_filter(api: AsyncClient, seed: Seed) -> None:
         headers=seed.headers,
     )
 
-    rows = {r["fullName"]: (r["present"], r["absent"]) for r in response.json()["items"]}
-    assert rows == {"Ana": (2, 0), "=1+1 Bia": (1, 1), "Caio": (1, 0)}
+    rows = {
+        r["fullName"]: (r["present"], r["absent"], r["excused"]) for r in response.json()["items"]
+    }
+    assert rows == {"Ana": (2, 0, 0), "=1+1 Bia": (1, 1, 0), "Caio": (1, 0, 1)}
 
 
 async def test_summary_and_by_class(api: AsyncClient, seed: Seed) -> None:
@@ -126,8 +139,8 @@ async def test_summary_and_by_class(api: AsyncClient, seed: Seed) -> None:
 
     # November 2026 has 21 weekdays; the 20th is a holiday.
     assert summary["schoolDays"] == 20
-    assert (summary["lessons"], summary["students"]) == (9, 3)
-    assert (summary["present"], summary["absent"]) == (11, 3)
+    assert (summary["lessons"], summary["students"]) == (10, 3)
+    assert (summary["present"], summary["absent"], summary["excused"]) == (11, 3, 1)
     assert summary["attendanceRate"] == round(11 / 14 * 100, 1)
     assert summary["atRiskStudents"] == 1
     assert summary["minAttendanceRate"] == 75.0
@@ -135,9 +148,10 @@ async def test_summary_and_by_class(api: AsyncClient, seed: Seed) -> None:
         (c["className"], c["lessons"], c["students"], c["atRiskStudents"])
         for c in by_class["items"]
     ] == [
-        ("5º Ano A", 5, 2, 1),
-        ("6º Ano B", 4, 1, 0),
+        ("Corrida B", 5, 1, 0),
+        ("Goalball A", 5, 2, 1),
     ]
+    assert [c["excused"] for c in by_class["items"]] == [1, 0]
 
 
 async def test_low_attendance(api: AsyncClient, seed: Seed) -> None:
@@ -158,7 +172,7 @@ async def test_teacher_report_is_scoped(api: AsyncClient, seed: Seed) -> None:
         headers=world.teacher_a,
     )
 
-    assert {r["className"] for r in own.json()["items"]} == {"5º Ano A"}
+    assert {r["className"] for r in own.json()["items"]} == {"Goalball A"}
     assert other.status_code == 404
 
 
@@ -198,8 +212,10 @@ async def test_csv_export(api: AsyncClient, db_session: AsyncSession, seed: Seed
     by_name = {r[1]: r for r in rows[1:]}
     # Formula injection is neutralized; decimals use a comma.
     assert "'=1+1 Bia" in by_name
-    assert by_name["'=1+1 Bia"][6:] == ["60,0", "Abaixo de 75%"]
-    assert by_name["Ana"][3:7] == ["5", "0", "5", "100,0"]
+    assert rows[0][3:7] == ["Presenças", "Faltas", "Faltas justificadas", "Aulas computadas"]
+    assert by_name["'=1+1 Bia"][7:] == ["60,0", "Abaixo de 75%"]
+    assert by_name["Ana"][3:8] == ["5", "0", "0", "5", "100,0"]
+    assert by_name["Caio"][3:8] == ["3", "1", "1", "4", "75,0"]
 
     exported = await db_session.scalar(
         select(AuditLog).where(AuditLog.action == "reports.exported")
@@ -222,3 +238,5 @@ async def test_xlsx_export(api: AsyncClient, seed: Seed) -> None:
         assert f'name="{sheet}"' in index
     assert "Aula 1" in strings  # teacher notes travel with the lessons
     assert "=1+1 Bia" in strings  # stored as text, never as a formula
+    assert TRIP in strings
+    assert "Falta justificada" in strings

@@ -16,7 +16,6 @@ from tests.factories.registries import DEFAULT_GUARDIAN, Seed
 @dataclass
 class World:
     year: dict[str, Any]
-    subject: dict[str, Any]
     own: dict[str, Any]
     other: dict[str, Any]
     own_student: dict[str, Any]
@@ -26,13 +25,11 @@ class World:
 
 async def _world(seed: Seed) -> World:
     year = await seed.year()
-    subject = await seed.subject()
     own = await seed.school_class(year["id"], name="Própria")
     other = await seed.school_class(year["id"], name="Alheia")
-    _, teacher = await seed.teacher_in_class(own["id"], subject["id"])
+    _, teacher = await seed.teacher_in_class(own["id"])
     return World(
         year=year,
-        subject=subject,
         own=own,
         other=other,
         own_student=await seed.student(own["id"]),
@@ -75,34 +72,31 @@ CASES: list[tuple[str, str, str, Any, tuple[int, int, int]]] = [
         {"day": "2026-09-07", "kind": "holiday"},
         (401, 403, 201),
     ),
-    ("list subjects", "GET", "/subjects", None, (401, 200, 200)),
-    ("create subject", "POST", "/subjects", {"code": "NEW", "name": "Nova"}, (401, 403, 201)),
-    ("update subject", "PATCH", "/subjects/{subject[id]}", {"name": "Z"}, (401, 403, 200)),
     ("list classes", "GET", "/classes", None, (401, 200, 200)),
     (
         "create class",
         "POST",
         "/classes",
-        {"schoolYearId": "{year[id]}", "name": "N", "grade": "1", "shift": "evening"},
+        {
+            "schoolYearId": "{year[id]}",
+            "name": "N",
+            "modality": "Judô",
+            "division": "olympic",
+            "shift": "evening",
+        },
         (401, 403, 201),
     ),
     ("get own class", "GET", "/classes/{own[id]}", None, (401, 200, 200)),
     ("get other class", "GET", "/classes/{other[id]}", None, (401, 404, 200)),
     ("update class", "PATCH", "/classes/{own[id]}", {"room": "12"}, (401, 403, 200)),
     ("archive class", "POST", "/classes/{other[id]}/archive", None, (401, 403, 200)),
-    ("own subject teachers", "GET", "/classes/{own[id]}/subject-teachers", None, (401, 200, 200)),
+    ("own class", "GET", "/classes/{own[id]}", None, (401, 200, 200)),
+    ("other class", "GET", "/classes/{other[id]}", None, (401, 404, 200)),
     (
-        "other subject teachers",
-        "GET",
-        "/classes/{other[id]}/subject-teachers",
-        None,
-        (401, 404, 200),
-    ),
-    (
-        "replace subject teachers",
-        "PUT",
-        "/classes/{other[id]}/subject-teachers",
-        {"items": []},
+        "reassign class teacher",
+        "PATCH",
+        "/classes/{other[id]}",
+        {"teacherId": None},
         (401, 403, 200),
     ),
     ("own class students", "GET", "/classes/{own[id]}/students", None, (401, 200, 200)),

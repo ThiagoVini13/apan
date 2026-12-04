@@ -1,5 +1,6 @@
-"""Roll calls: one per class, subject and lesson date (idempotent upsert)."""
+"""Roll calls: one per class and lesson date (idempotent upsert)."""
 
+from collections import Counter
 from dataclasses import dataclass
 from datetime import date
 from uuid import UUID
@@ -9,13 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apan.core import clock
 from apan.core.config import Settings
 from apan.core.context import Actor, ClientInfo
-from apan.core.errors import (
-    ConflictError,
-    FieldError,
-    NotFoundError,
-    PermissionDeniedError,
-    ValidationError,
-)
+from apan.core.errors import ConflictError, FieldError, NotFoundError, ValidationError
 from apan.core.pagination import Page, PageParams
 from apan.modules.audit import service as audit
 from apan.modules.classes import service as classes
@@ -39,7 +34,6 @@ from apan.modules.roll_calls.schemas import (
 )
 from apan.modules.school_years import service as school_years
 from apan.modules.students import service as students
-from apan.modules.subjects import service as subjects
 
 ENTITY = "roll_call"
 
@@ -60,19 +54,13 @@ async def _lesson(
     settings: Settings,
     actor: Actor,
     class_id: UUID,
-    subject_id: UUID,
     lesson_date: date,
 ) -> _Lesson:
-    """Checks everything that does not depend on the edit window or the calendar."""
+    """Checks everything that does not depend on the edit window or the calendar.
+
+    Teachers reach only the classes they teach, so ``require_class`` is the authorization.
+    """
     school_class = await classes.require_class(session, actor, class_id)
-    if subject_id not in await subjects.find_many(session, [subject_id]):
-        raise ValidationError(
-            code="subject_not_found", field_errors=_field("subject_not_found", "subjectId")
-        )
-    if not actor.is_admin and subject_id not in await classes.teacher_subject_ids(
-        session, class_id, actor.user_id
-    ):
-        raise PermissionDeniedError(code="subject_not_assigned")
 
     today = clock.local_today()
     if lesson_date > today:
@@ -98,21 +86,25 @@ async def _lesson(
 
 async def _read(session: AsyncSession, roll_call: RollCall) -> RollCallRead:
     records = await repository.records_for(session, roll_call.id)
-    present = sum(1 for r in records if r.status == AttendanceStatus.PRESENT)
+    counts = Counter(r.status for r in records)
     return RollCallRead(
         id=roll_call.id,
         class_id=roll_call.class_id,
-        subject_id=roll_call.subject_id,
         lesson_date=roll_call.lesson_date,
         notes=roll_call.notes,
         taken_by_id=roll_call.taken_by_id,
         updated_by_id=roll_call.updated_by_id,
         created_at=roll_call.created_at,
         updated_at=roll_call.updated_at,
-        present_count=present,
-        absent_count=len(records) - present,
+        present_count=counts[AttendanceStatus.PRESENT],
+        absent_count=counts[AttendanceStatus.ABSENT],
+        excused_count=counts[AttendanceStatus.EXCUSED],
         attendances=[
-            AttendanceRead(student_id=r.student_id, status=AttendanceStatus(r.status))
+            AttendanceRead(
+                student_id=r.student_id,
+                status=AttendanceStatus(r.status),
+                justification=r.justification,
+            )
             for r in sorted(records, key=lambda r: str(r.student_id))
         ],
     )
@@ -126,18 +118,14 @@ async def get_sheet(
     settings: Settings,
     actor: Actor,
     class_id: UUID,
-    subject_id: UUID,
     lesson_date: date,
 ) -> RollCallSheet:
-    lesson = await _lesson(session, settings, actor, class_id, subject_id, lesson_date)
+    lesson = await _lesson(session, settings, actor, class_id, lesson_date)
     roster = await enrollments.student_ids_on(session, class_id, lesson_date)
     people = await students.find_many(session, roster)
-    existing = await repository.get_by_key(session, class_id, subject_id, lesson_date)
+    existing = await repository.get_by_key(session, class_id, lesson_date)
     marks = (
-        {
-            r.student_id: AttendanceStatus(r.status)
-            for r in await repository.records_for(session, existing.id)
-        }
+        {r.student_id: r for r in await repository.records_for(session, existing.id)}
         if existing
         else {}
     )
@@ -147,7 +135,8 @@ async def get_sheet(
                 student_id=student_id,
                 full_name=people[student_id].full_name,
                 enrollment_number=people[student_id].enrollment_number,
-                status=marks.get(student_id),
+                status=AttendanceStatus(marks[student_id].status) if student_id in marks else None,
+                justification=marks[student_id].justification if student_id in marks else None,
             )
             for student_id in roster
             if student_id in people
@@ -156,7 +145,6 @@ async def get_sheet(
     )
     return RollCallSheet(
         class_id=class_id,
-        subject_id=subject_id,
         lesson_date=lesson_date,
         roll_call_id=existing.id if existing else None,
         notes=existing.notes if existing else None,
@@ -173,9 +161,7 @@ async def upsert(
     data: RollCallUpsert,
     client: ClientInfo,
 ) -> RollCallRead:
-    lesson = await _lesson(
-        session, settings, actor, data.class_id, data.subject_id, data.lesson_date
-    )
+    lesson = await _lesson(session, settings, actor, data.class_id, data.lesson_date)
     if not lesson.school_class.is_active:
         raise ConflictError(code="class_archived")
     if not lesson.is_school_day:
@@ -203,15 +189,20 @@ async def upsert(
             code="roll_call_incomplete",
             field_errors=_field("roll_call_incomplete", "attendances"),
         )
+    if unjustified := [
+        FieldError(f"attendances.{index}.justification", "justification_required")
+        for index, mark in enumerate(data.attendances)
+        if mark.status is AttendanceStatus.EXCUSED and not mark.justification
+    ]:
+        raise ValidationError(code="justification_required", field_errors=unjustified)
 
     roll_call = await repository.get_by_key(
-        session, data.class_id, data.subject_id, data.lesson_date, for_update=True
+        session, data.class_id, data.lesson_date, for_update=True
     )
     created = roll_call is None
     if roll_call is None:
         roll_call = RollCall(
             class_id=data.class_id,
-            subject_id=data.subject_id,
             lesson_date=data.lesson_date,
             taken_by_id=actor.user_id,
             updated_by_id=actor.user_id,
@@ -223,7 +214,12 @@ async def upsert(
         roll_call.notes = data.notes or None
         roll_call.updated_by_id = actor.user_id
     await repository.replace_records(
-        session, roll_call.id, [(a.student_id, a.status.value) for a in data.attendances]
+        session,
+        roll_call.id,
+        [
+            (a.student_id, a.status.value, domain.justification_for(a.status, a.justification))
+            for a in data.attendances
+        ],
     )
     audit.record(
         session,
@@ -232,7 +228,10 @@ async def upsert(
         actor_id=actor.user_id,
         entity_type=ENTITY,
         entity_id=roll_call.id,
-        details={"students": len(data.attendances)},
+        details={
+            "students": len(data.attendances),
+            "excused": sum(1 for a in data.attendances if a.status is AttendanceStatus.EXCUSED),
+        },
     )
     await session.commit()
     await session.refresh(roll_call)
@@ -259,13 +258,13 @@ async def list_roll_calls(
         RollCallSummary(
             id=rc.id,
             class_id=rc.class_id,
-            subject_id=rc.subject_id,
             lesson_date=rc.lesson_date,
             notes=rc.notes,
             present_count=present,
             absent_count=absent,
+            excused_count=excused,
         )
-        for rc, present, absent in rows
+        for rc, present, absent, excused in rows
     ]
     return Page[RollCallSummary].build(items, total, page)
 
@@ -276,8 +275,8 @@ async def list_roll_calls(
 
 async def totals_by_student(session: AsyncSession, query: AttendanceQuery) -> list[StudentTotals]:
     return [
-        StudentTotals(student_id=s, class_id=c, present=p, absent=a)
-        for s, c, p, a in await repository.totals_by_student(session, query)
+        StudentTotals(student_id=s, class_id=c, present=p, absent=a, excused=e)
+        for s, c, p, a, e in await repository.totals_by_student(session, query)
     ]
 
 
@@ -286,12 +285,12 @@ async def lessons(session: AsyncSession, query: AttendanceQuery) -> list[LessonR
         LessonRow(
             roll_call_id=row[0],
             class_id=row[1],
-            subject_id=row[2],
-            lesson_date=row[3],
-            taken_by_id=row[4],
-            notes=row[5],
-            present=int(row[6]),
-            absent=int(row[7]),
+            lesson_date=row[2],
+            taken_by_id=row[3],
+            notes=row[4],
+            present=int(row[5]),
+            absent=int(row[6]),
+            excused=int(row[7]),
         )
         for row in await repository.lessons(session, query)
     ]
@@ -302,9 +301,9 @@ async def records(session: AsyncSession, query: AttendanceQuery) -> list[RecordR
         RecordRow(
             lesson_date=row[0],
             class_id=row[1],
-            subject_id=row[2],
-            student_id=row[3],
-            status=AttendanceStatus(row[4]),
+            student_id=row[2],
+            status=AttendanceStatus(row[3]),
+            justification=row[4],
         )
         for row in await repository.records(session, query)
     ]
@@ -312,6 +311,6 @@ async def records(session: AsyncSession, query: AttendanceQuery) -> list[RecordR
 
 async def taken_on(
     session: AsyncSession, lesson_date: date, class_ids: frozenset[UUID] | None
-) -> set[tuple[UUID, UUID]]:
-    """(class_id, subject_id) pairs that already have a roll call on ``lesson_date``."""
-    return await repository.existing_keys_on(session, lesson_date, class_ids)
+) -> set[UUID]:
+    """Classes that already have a roll call on ``lesson_date``."""
+    return await repository.class_ids_taken_on(session, lesson_date, class_ids)

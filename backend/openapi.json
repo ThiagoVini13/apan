@@ -1240,271 +1240,6 @@
         }
       }
     },
-    "/api/v1/subjects": {
-      "get": {
-        "tags": [
-          "subjects"
-        ],
-        "summary": "List Subjects",
-        "operationId": "subjects_list",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "q",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "maxLength": 100
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Q"
-            }
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "default": 1,
-              "title": "Page"
-            }
-          },
-          {
-            "name": "pageSize",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 100,
-              "minimum": 1,
-              "default": 20,
-              "title": "Pagesize"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Page_SubjectRead_"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "subjects"
-        ],
-        "summary": "Create Subject",
-        "operationId": "subjects_create",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SubjectCreate"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SubjectRead"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/subjects/{subject_id}": {
-      "get": {
-        "tags": [
-          "subjects"
-        ],
-        "summary": "Get Subject",
-        "operationId": "subjects_get",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "subject_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Subject Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SubjectRead"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "patch": {
-        "tags": [
-          "subjects"
-        ],
-        "summary": "Update Subject",
-        "operationId": "subjects_update",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "subject_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Subject Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SubjectUpdate"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SubjectRead"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "subjects"
-        ],
-        "summary": "Delete Subject",
-        "operationId": "subjects_delete",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "subject_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Subject Id"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/classes": {
       "get": {
         "tags": [
@@ -1572,6 +1307,39 @@
                 }
               ],
               "title": "Shift"
+            }
+          },
+          {
+            "name": "division",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Division"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Division"
+            }
+          },
+          {
+            "name": "teacherId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Teacherid"
             }
           },
           {
@@ -1811,110 +1579,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SchoolClassRead"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/classes/{class_id}/subject-teachers": {
-      "get": {
-        "tags": [
-          "classes"
-        ],
-        "summary": "List Subject Teachers",
-        "operationId": "classes_subject_teachers_list",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "class_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Class Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ItemList_SubjectTeacherRead_"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": [
-          "classes"
-        ],
-        "summary": "Replace Subject Teachers",
-        "operationId": "classes_subject_teachers_replace",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "class_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Class Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SubjectTeachersReplace"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ItemList_SubjectTeacherRead_"
                 }
               }
             }
@@ -2932,23 +2596,6 @@
             }
           },
           {
-            "name": "subjectId",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Subjectid"
-            }
-          },
-          {
             "name": "date",
             "in": "query",
             "required": false,
@@ -3028,7 +2675,7 @@
           "roll-calls"
         ],
         "summary": "Upsert Roll Call",
-        "description": "Creates or replaces the roll call of (classId, subjectId, lessonDate). Safe to retry.",
+        "description": "Creates or replaces the roll call of (classId, lessonDate). Safe to retry.",
         "operationId": "roll_calls_upsert",
         "security": [
           {
@@ -3091,16 +2738,6 @@
               "type": "string",
               "format": "uuid",
               "title": "Classid"
-            }
-          },
-          {
-            "name": "subjectId",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Subjectid"
             }
           },
           {
@@ -3237,23 +2874,6 @@
             }
           },
           {
-            "name": "subjectId",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Subjectid"
-            }
-          },
-          {
             "name": "studentId",
             "in": "query",
             "required": false,
@@ -3343,23 +2963,6 @@
                 }
               ],
               "title": "Classid"
-            }
-          },
-          {
-            "name": "subjectId",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Subjectid"
             }
           },
           {
@@ -3455,23 +3058,6 @@
             }
           },
           {
-            "name": "subjectId",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Subjectid"
-            }
-          },
-          {
             "name": "studentId",
             "in": "query",
             "required": false,
@@ -3561,23 +3147,6 @@
                 }
               ],
               "title": "Classid"
-            }
-          },
-          {
-            "name": "subjectId",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Subjectid"
             }
           },
           {
@@ -3679,23 +3248,6 @@
                 }
               ],
               "title": "Classid"
-            }
-          },
-          {
-            "name": "subjectId",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Subjectid"
             }
           },
           {
@@ -3973,6 +3525,18 @@
           },
           "status": {
             "$ref": "#/components/schemas/AttendanceStatus"
+          },
+          "justification": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Justification"
           }
         },
         "additionalProperties": false,
@@ -3981,7 +3545,8 @@
           "studentId",
           "status"
         ],
-        "title": "AttendanceIn"
+        "title": "AttendanceIn",
+        "description": "``justification`` is required for ``excused`` and ignored for the other statuses."
       },
       "AttendanceRead": {
         "properties": {
@@ -3992,12 +3557,24 @@
           },
           "status": {
             "$ref": "#/components/schemas/AttendanceStatus"
+          },
+          "justification": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Justification"
           }
         },
         "type": "object",
         "required": [
           "studentId",
-          "status"
+          "status",
+          "justification"
         ],
         "title": "AttendanceRead"
       },
@@ -4005,7 +3582,8 @@
         "type": "string",
         "enum": [
           "present",
-          "absent"
+          "absent",
+          "excused"
         ],
         "title": "AttendanceStatus"
       },
@@ -4048,6 +3626,10 @@
             "type": "integer",
             "title": "Absent"
           },
+          "excused": {
+            "type": "integer",
+            "title": "Excused"
+          },
           "attendanceRate": {
             "anyOf": [
               {
@@ -4077,6 +3659,7 @@
           "students",
           "present",
           "absent",
+          "excused",
           "attendanceRate",
           "atRiskStudents",
           "minAttendanceRate"
@@ -4285,6 +3868,10 @@
             "type": "integer",
             "title": "Absent"
           },
+          "excused": {
+            "type": "integer",
+            "title": "Excused"
+          },
           "attendanceRate": {
             "anyOf": [
               {
@@ -4309,6 +3896,7 @@
           "students",
           "present",
           "absent",
+          "excused",
           "attendanceRate",
           "atRiskStudents"
         ],
@@ -4417,6 +4005,14 @@
           "lowAttendanceStudents"
         ],
         "title": "DashboardToday"
+      },
+      "Division": {
+        "type": "string",
+        "enum": [
+          "olympic",
+          "paralympic"
+        ],
+        "title": "Division"
       },
       "EnrollmentCancel": {
         "properties": {
@@ -4806,27 +4402,6 @@
         ],
         "title": "ItemList[StudentReportRow]"
       },
-      "ItemList_SubjectTeacherRead_": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/SubjectTeacherRead"
-            },
-            "type": "array",
-            "title": "Items"
-          },
-          "total": {
-            "type": "integer",
-            "title": "Total"
-          }
-        },
-        "type": "object",
-        "required": [
-          "items",
-          "total"
-        ],
-        "title": "ItemList[SubjectTeacherRead]"
-      },
       "ItemList_TermRead_": {
         "properties": {
           "items": {
@@ -5097,37 +4672,6 @@
         ],
         "title": "Page[StudentRead]"
       },
-      "Page_SubjectRead_": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/SubjectRead"
-            },
-            "type": "array",
-            "title": "Items"
-          },
-          "total": {
-            "type": "integer",
-            "title": "Total"
-          },
-          "page": {
-            "type": "integer",
-            "title": "Page"
-          },
-          "pageSize": {
-            "type": "integer",
-            "title": "Pagesize"
-          }
-        },
-        "type": "object",
-        "required": [
-          "items",
-          "total",
-          "page",
-          "pageSize"
-        ],
-        "title": "Page[SubjectRead]"
-      },
       "Page_UserRead_": {
         "properties": {
           "items": {
@@ -5231,22 +4775,31 @@
             "type": "string",
             "title": "Classname"
           },
-          "subjectId": {
+          "modality": {
             "type": "string",
-            "format": "uuid",
-            "title": "Subjectid"
-          },
-          "subjectName": {
-            "type": "string",
-            "title": "Subjectname"
+            "title": "Modality"
           },
           "teacherId": {
-            "type": "string",
-            "format": "uuid",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Teacherid"
           },
           "teacherName": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Teachername"
           }
         },
@@ -5254,8 +4807,7 @@
         "required": [
           "classId",
           "className",
-          "subjectId",
-          "subjectName",
+          "modality",
           "teacherId",
           "teacherName"
         ],
@@ -5293,11 +4845,6 @@
             "type": "string",
             "format": "uuid",
             "title": "Classid"
-          },
-          "subjectId": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Subjectid"
           },
           "lessonDate": {
             "type": "string",
@@ -5343,6 +4890,10 @@
             "type": "integer",
             "title": "Absentcount"
           },
+          "excusedCount": {
+            "type": "integer",
+            "title": "Excusedcount"
+          },
           "attendances": {
             "items": {
               "$ref": "#/components/schemas/AttendanceRead"
@@ -5355,7 +4906,6 @@
         "required": [
           "id",
           "classId",
-          "subjectId",
           "lessonDate",
           "notes",
           "takenById",
@@ -5364,6 +4914,7 @@
           "updatedAt",
           "presentCount",
           "absentCount",
+          "excusedCount",
           "attendances"
         ],
         "title": "RollCallRead"
@@ -5374,11 +4925,6 @@
             "type": "string",
             "format": "uuid",
             "title": "Classid"
-          },
-          "subjectId": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Subjectid"
           },
           "lessonDate": {
             "type": "string",
@@ -5427,7 +4973,6 @@
         "type": "object",
         "required": [
           "classId",
-          "subjectId",
           "lessonDate",
           "rollCallId",
           "notes",
@@ -5449,11 +4994,6 @@
             "type": "string",
             "format": "uuid",
             "title": "Classid"
-          },
-          "subjectId": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Subjectid"
           },
           "lessonDate": {
             "type": "string",
@@ -5478,17 +5018,21 @@
           "absentCount": {
             "type": "integer",
             "title": "Absentcount"
+          },
+          "excusedCount": {
+            "type": "integer",
+            "title": "Excusedcount"
           }
         },
         "type": "object",
         "required": [
           "id",
           "classId",
-          "subjectId",
           "lessonDate",
           "notes",
           "presentCount",
-          "absentCount"
+          "absentCount",
+          "excusedCount"
         ],
         "title": "RollCallSummary"
       },
@@ -5498,11 +5042,6 @@
             "type": "string",
             "format": "uuid",
             "title": "Classid"
-          },
-          "subjectId": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Subjectid"
           },
           "lessonDate": {
             "type": "string",
@@ -5534,7 +5073,6 @@
         "type": "object",
         "required": [
           "classId",
-          "subjectId",
           "lessonDate",
           "attendances"
         ],
@@ -5553,11 +5091,26 @@
             "minLength": 1,
             "title": "Name"
           },
-          "grade": {
+          "modality": {
             "type": "string",
-            "maxLength": 20,
+            "maxLength": 60,
             "minLength": 1,
-            "title": "Grade"
+            "title": "Modality"
+          },
+          "division": {
+            "$ref": "#/components/schemas/Division"
+          },
+          "teacherId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Teacherid"
           },
           "shift": {
             "$ref": "#/components/schemas/Shift"
@@ -5593,7 +5146,8 @@
         "required": [
           "schoolYearId",
           "name",
-          "grade",
+          "modality",
+          "division",
           "shift"
         ],
         "title": "SchoolClassCreate"
@@ -5614,9 +5168,35 @@
             "type": "string",
             "title": "Name"
           },
-          "grade": {
+          "modality": {
             "type": "string",
-            "title": "Grade"
+            "title": "Modality"
+          },
+          "division": {
+            "$ref": "#/components/schemas/Division"
+          },
+          "teacherId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Teacherid"
+          },
+          "teacherName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Teachername"
           },
           "shift": {
             "$ref": "#/components/schemas/Shift"
@@ -5658,7 +5238,10 @@
           "id",
           "schoolYearId",
           "name",
-          "grade",
+          "modality",
+          "division",
+          "teacherId",
+          "teacherName",
           "shift",
           "room",
           "capacity",
@@ -5681,18 +5264,40 @@
             ],
             "title": "Name"
           },
-          "grade": {
+          "modality": {
             "anyOf": [
               {
                 "type": "string",
-                "maxLength": 20,
+                "maxLength": 60,
                 "minLength": 1
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Grade"
+            "title": "Modality"
+          },
+          "division": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Division"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "teacherId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Teacherid"
           },
           "shift": {
             "anyOf": [
@@ -5732,7 +5337,8 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "title": "SchoolClassUpdate"
+        "title": "SchoolClassUpdate",
+        "description": "``teacherId: null`` removes the teacher; leaving it out keeps the current one."
       },
       "SchoolYearCreate": {
         "properties": {
@@ -5882,6 +5488,17 @@
                 "type": "null"
               }
             ]
+          },
+          "justification": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Justification"
           }
         },
         "type": "object",
@@ -5889,7 +5506,8 @@
           "studentId",
           "fullName",
           "enrollmentNumber",
-          "status"
+          "status",
+          "justification"
         ],
         "title": "SheetStudent"
       },
@@ -6130,6 +5748,10 @@
             "type": "integer",
             "title": "Absent"
           },
+          "excused": {
+            "type": "integer",
+            "title": "Excused"
+          },
           "total": {
             "type": "integer",
             "title": "Total"
@@ -6159,11 +5781,13 @@
           "className",
           "present",
           "absent",
+          "excused",
           "total",
           "attendanceRate",
           "atRisk"
         ],
-        "title": "StudentReportRow"
+        "title": "StudentReportRow",
+        "description": "``total`` counts the lessons that weigh on the rate: excused absences are left out."
       },
       "StudentUpdate": {
         "properties": {
@@ -6196,162 +5820,6 @@
         "additionalProperties": false,
         "type": "object",
         "title": "StudentUpdate"
-      },
-      "SubjectCreate": {
-        "properties": {
-          "name": {
-            "type": "string",
-            "maxLength": 100,
-            "minLength": 1,
-            "title": "Name"
-          },
-          "code": {
-            "type": "string",
-            "maxLength": 20,
-            "minLength": 1,
-            "pattern": "^[A-Za-z0-9_-]+$",
-            "title": "Code"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "name",
-          "code"
-        ],
-        "title": "SubjectCreate"
-      },
-      "SubjectRead": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "code": {
-            "type": "string",
-            "title": "Code"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "name",
-          "code"
-        ],
-        "title": "SubjectRead"
-      },
-      "SubjectTeacherAssignment": {
-        "properties": {
-          "subjectId": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Subjectid"
-          },
-          "teacherId": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Teacherid"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "subjectId",
-          "teacherId"
-        ],
-        "title": "SubjectTeacherAssignment"
-      },
-      "SubjectTeacherRead": {
-        "properties": {
-          "subjectId": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Subjectid"
-          },
-          "subjectName": {
-            "type": "string",
-            "title": "Subjectname"
-          },
-          "subjectCode": {
-            "type": "string",
-            "title": "Subjectcode"
-          },
-          "teacherId": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Teacherid"
-          },
-          "teacherName": {
-            "type": "string",
-            "title": "Teachername"
-          }
-        },
-        "type": "object",
-        "required": [
-          "subjectId",
-          "subjectName",
-          "subjectCode",
-          "teacherId",
-          "teacherName"
-        ],
-        "title": "SubjectTeacherRead"
-      },
-      "SubjectTeachersReplace": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/SubjectTeacherAssignment"
-            },
-            "type": "array",
-            "maxItems": 50,
-            "title": "Items"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "items"
-        ],
-        "title": "SubjectTeachersReplace"
-      },
-      "SubjectUpdate": {
-        "properties": {
-          "name": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 100,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
-          },
-          "code": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 20,
-                "minLength": 1,
-                "pattern": "^[A-Za-z0-9_-]+$"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Code"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "title": "SubjectUpdate"
       },
       "TermCreate": {
         "properties": {

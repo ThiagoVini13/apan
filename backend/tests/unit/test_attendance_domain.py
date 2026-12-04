@@ -3,7 +3,7 @@ from datetime import date
 import pytest
 
 from apan.modules.reports.domain import format_rate, is_at_risk, range_problem, safe_cell
-from apan.modules.roll_calls.domain import attendance_rate, within_edit_window
+from apan.modules.roll_calls.domain import attendance_rate, justification_for, within_edit_window
 
 TODAY = date(2026, 11, 24)
 
@@ -56,3 +56,18 @@ def test_range_problem() -> None:
     assert range_problem(date(2026, 1, 1), date(2026, 12, 31)) is None
     assert range_problem(date(2026, 2, 1), date(2026, 1, 1)) == "invalid_date_range"
     assert range_problem(date(2025, 1, 1), date(2026, 12, 31)) == "date_range_too_long"
+
+
+@pytest.mark.parametrize(
+    ("status", "justification", "expected"),
+    [
+        ("excused", "Viagem para competição", "Viagem para competição"),
+        ("excused", "", None),
+        ("absent", "Viagem para competição", None),
+        ("present", None, None),
+    ],
+)
+def test_justification_is_kept_only_for_excused_absences(
+    status: str, justification: str | None, expected: str | None
+) -> None:
+    assert justification_for(status, justification) == expected

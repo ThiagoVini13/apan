@@ -110,7 +110,6 @@ containers = [
     "apan.modules.roll_calls",
     "apan.modules.school_years",
     "apan.modules.students",
-    "apan.modules.subjects",
     "apan.modules.users",
 ]
 layers = ["(router)", "(service)", "(repository)", "(models)"]

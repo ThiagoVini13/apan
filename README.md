@@ -115,8 +115,9 @@ ficam no Mailpit: http://localhost:8025).
 ### Dados de demonstração (desenvolvimento)
 
 Depois de criar o admin, `apan seed-demo` cria um ano letivo com bimestres e feriados,
-3 disciplinas, 3 turmas, 15 alunos fictícios com responsáveis e a conta
-`professora.demo@example.com` (vinculada a duas das turmas). O comando pede a senha da
+3 turmas (Goalball e Natação paralímpicos, Corrida olímpica), 15 alunos fictícios com
+responsáveis, algumas faltas justificadas e a conta `professora.demo@example.com`
+(professora de duas das turmas). O comando pede a senha da
 professora e não roda com `APP_ENV=production`.
 
 ```bash
@@ -127,8 +128,8 @@ docker exec -it apan-backend-dev apan seed-demo
 
 | Recurso | Admin | Professor |
 |---|---|---|
-| Anos letivos, bimestres, calendário, disciplinas | Tudo | Leitura |
-| Turmas e vínculo turma–disciplina–professor | Tudo | Leitura das próprias turmas |
+| Anos letivos, bimestres, calendário | Tudo | Leitura |
+| Turmas (modalidade, divisão olímpica/paralímpica e professor) | Tudo | Leitura das próprias turmas |
 | Alunos e responsáveis | Tudo | Cadastrar nas próprias turmas; ver e editar os alunos delas |
 | Arquivar aluno, matricular, transferir, cancelar | Sim | Não (só leitura das matrículas das próprias turmas) |
 
@@ -138,16 +139,17 @@ Recursos fora do escopo do professor respondem `404`.
 
 | Endpoint | Função |
 |---|---|
-| `GET /api/v1/roll-calls/sheet?classId&subjectId&date` | Alunos matriculados na data da aula, marcações já salvas e se ainda pode editar |
-| `PUT /api/v1/roll-calls` | Salva a chamada (turma + disciplina + data) com anotações de até 1000 caracteres; reenviar é seguro |
-| `GET /api/v1/reports/attendance/students?from&to[&classId&subjectId&studentId]` | Presenças, faltas e % por aluno no período |
+| `GET /api/v1/roll-calls/sheet?classId&date` | Alunos matriculados na data da aula, marcações já salvas e se ainda pode editar |
+| `PUT /api/v1/roll-calls` | Salva a chamada (turma + data) com anotações de até 1000 caracteres; cada aluno fica `present`, `absent` ou `excused` (falta justificada, com `justification` obrigatória); reenviar é seguro |
+| `GET /api/v1/reports/attendance/students?from&to[&classId&studentId]` | Presenças, faltas, faltas justificadas e % por aluno no período |
 | `GET /api/v1/reports/attendance/summary` · `/by-class` · `/low-attendance` | Totais, por turma e alunos abaixo de 75% |
 | `GET /api/v1/reports/attendance/export?format=xlsx\|csv&from&to` | Planilha (XLSX com abas Resumo, Por aluno, Por turma, Aulas e Registros; CSV com `;` para o Excel) |
 | `GET /api/v1/dashboard/today` | Chamadas pendentes de hoje, presença recente e alunos em risco |
 
 Regras da chamada: só em dias letivos (fins de semana e feriados do calendário ficam de
 fora, dias letivos extras entram), nunca no futuro, apenas com os alunos matriculados na
-data. O professor registra só as disciplinas que leciona na turma, até
+data. Faltas justificadas (ex.: viagem para competição) não entram no cálculo da frequência.
+O professor registra só as turmas em que é o professor responsável, até
 `ROLL_CALL_EDIT_WINDOW_DAYS` dias depois da aula (padrão 7); o admin pode sempre.
 
 ### Autenticação (resumo)

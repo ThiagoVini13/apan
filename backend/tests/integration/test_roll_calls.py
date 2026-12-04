@@ -18,7 +18,6 @@ MONDAY = "2026-11-23"
 class Lesson:
     year: dict[str, Any]
     school_class: dict[str, Any]
-    subject: dict[str, Any]
     teacher: dict[str, str]
     students: list[dict[str, Any]]
 
@@ -26,7 +25,6 @@ class Lesson:
         marks = marks or {}
         return {
             "classId": self.school_class["id"],
-            "subjectId": self.subject["id"],
             "lessonDate": MONDAY,
             "attendances": [
                 {"studentId": s["id"], "status": marks.get(s["fullName"], "present")}
@@ -38,18 +36,17 @@ class Lesson:
 
 async def _lesson(seed: Seed) -> Lesson:
     year = await seed.year()
-    school_class = await seed.school_class(year["id"], name="5º Ano A")
-    subject = await seed.subject(name="Matemática")
-    _, teacher = await seed.teacher_in_class(school_class["id"], subject["id"])
+    school_class = await seed.school_class(year["id"], name="Goalball A")
+    _, teacher = await seed.teacher_in_class(school_class["id"])
     students = [
         await seed.student(school_class["id"], full_name=name, enrolled_on="2026-03-02")
         for name in ("Carla", "Alice", "Bruno")
     ]
-    return Lesson(year, school_class, subject, teacher, students)
+    return Lesson(year, school_class, teacher, students)
 
 
 def _sheet_params(lesson: Lesson, day: str = MONDAY) -> dict[str, str]:
-    return {"classId": lesson.school_class["id"], "subjectId": lesson.subject["id"], "date": day}
+    return {"classId": lesson.school_class["id"], "date": day}
 
 
 async def test_sheet_lists_the_roster_for_the_day(api: AsyncClient, seed: Seed) -> None:
@@ -190,23 +187,64 @@ async def test_edit_window_limits_teachers_but_not_admins(api: AsyncClient, seed
     assert edge.status_code == 200
 
 
-async def test_teacher_only_takes_roll_for_own_subjects_and_classes(
-    api: AsyncClient, seed: Seed
-) -> None:
+async def test_teacher_only_takes_roll_for_own_classes(api: AsyncClient, seed: Seed) -> None:
     lesson = await _lesson(seed)
-    other_subject = await seed.subject(name="Ciências")
     other_class = await seed.school_class(lesson.year["id"], name="Outra")
 
-    wrong_subject = await api.put(
-        ROLL_CALLS, json=lesson.body(subjectId=other_subject["id"]), headers=lesson.teacher
-    )
     wrong_class = await api.put(
         ROLL_CALLS, json=lesson.body(classId=other_class["id"]), headers=lesson.teacher
     )
 
-    assert wrong_subject.status_code == 403
-    assert wrong_subject.json()["code"] == "subject_not_assigned"
     assert wrong_class.status_code == 404
+
+
+async def test_excused_absence_keeps_its_justification(api: AsyncClient, seed: Seed) -> None:
+    lesson = await _lesson(seed)
+    body = lesson.body({"Bruno": "absent"})
+    for mark in body["attendances"]:
+        if mark["studentId"] == lesson.students[0]["id"]:
+            mark.update(status="excused", justification="  Viagem para competição.  ")
+        elif mark["status"] == "present":
+            mark["justification"] = "ignored for present students"
+
+    saved = await api.put(ROLL_CALLS, json=body, headers=lesson.teacher)
+    sheet = await api.get(
+        f"{ROLL_CALLS}/sheet", params=_sheet_params(lesson), headers=lesson.teacher
+    )
+    listed = await api.get(ROLL_CALLS, headers=lesson.teacher)
+
+    assert saved.status_code == 200
+    counts = saved.json()
+    assert (counts["presentCount"], counts["absentCount"], counts["excusedCount"]) == (1, 1, 1)
+    marks = {s["fullName"]: (s["status"], s["justification"]) for s in sheet.json()["students"]}
+    assert marks == {
+        "Alice": ("present", None),
+        "Bruno": ("absent", None),
+        "Carla": ("excused", "Viagem para competição."),
+    }
+    assert listed.json()["items"][0]["excusedCount"] == 1
+
+
+async def test_excused_absence_requires_a_justification(api: AsyncClient, seed: Seed) -> None:
+    lesson = await _lesson(seed)
+    body = lesson.body({"Carla": "excused"})
+    too_long = lesson.body()
+    too_long["attendances"][0].update(status="excused", justification="x" * 301)
+
+    missing = await api.put(ROLL_CALLS, json=body, headers=lesson.teacher)
+    blank_body = lesson.body()
+    blank_body["attendances"][0].update(status="excused", justification="   ")
+    blank = await api.put(ROLL_CALLS, json=blank_body, headers=lesson.teacher)
+    long = await api.put(ROLL_CALLS, json=too_long, headers=lesson.teacher)
+
+    carla = [m["studentId"] for m in body["attendances"]].index(lesson.students[0]["id"])
+    assert missing.status_code == 422
+    assert missing.json()["code"] == "justification_required"
+    assert missing.json()["fieldErrors"] == [
+        {"field": f"attendances.{carla}.justification", "code": "justification_required"}
+    ]
+    assert blank.json()["code"] == "justification_required"
+    assert long.status_code == 422
 
 
 async def test_roster_follows_enrollment_dates(api: AsyncClient, seed: Seed) -> None:
@@ -260,11 +298,7 @@ async def test_list_is_scoped_and_filterable(api: AsyncClient, seed: Seed) -> No
     other_marks = (
         await api.get(
             f"{ROLL_CALLS}/sheet",
-            params={
-                "classId": other_class["id"],
-                "subjectId": lesson.subject["id"],
-                "date": MONDAY,
-            },
+            params={"classId": other_class["id"], "date": MONDAY},
             headers=seed.headers,
         )
     ).json()["students"]
@@ -272,7 +306,6 @@ async def test_list_is_scoped_and_filterable(api: AsyncClient, seed: Seed) -> No
         ROLL_CALLS,
         json={
             "classId": other_class["id"],
-            "subjectId": lesson.subject["id"],
             "lessonDate": MONDAY,
             "attendances": [
                 {"studentId": s["studentId"], "status": "present"} for s in other_marks

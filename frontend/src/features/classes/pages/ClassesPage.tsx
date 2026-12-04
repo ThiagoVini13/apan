@@ -1,24 +1,27 @@
 import { useState } from 'react'
 import { useClassOptions, useCurrentSchoolYear, useSchoolYears } from '@/shared/api/reference'
-import type { SchoolClass } from '@/shared/api/types'
+import type { Division, SchoolClass } from '@/shared/api/types'
 import { useDocumentTitle } from '@/shared/hooks/useDocumentTitle'
 import { useSearchParamsState } from '@/shared/hooks/useSearchParamsState'
 import { cn } from '@/shared/lib/cn'
-import { shiftLabels } from '@/shared/lib/labels'
+import { divisionLabels, optionsFrom, shiftLabels } from '@/shared/lib/labels'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
 import { ConfirmDialog } from '@/shared/ui/Dialog'
 import { Field, Select } from '@/shared/ui/Field'
-import { ArchiveIcon, PencilIcon, PlusIcon, UsersIcon } from '@/shared/ui/icons'
+import { ArchiveIcon, PencilIcon, PlusIcon } from '@/shared/ui/icons'
 import { Card, PageHeader, TableContainer } from '@/shared/ui/Layout'
 import { tableClasses } from '@/shared/ui/table'
 import { EmptyState, ErrorState, LoadingList } from '@/shared/ui/States'
 import { notify } from '@/shared/ui/toast.store'
 import { useArchiveClass } from '../api/classes.queries'
 import { ClassFormDialog } from '../components/ClassFormDialog'
-import { SubjectTeachersDialog } from '../components/SubjectTeachersDialog'
 
-const KEYS = ['yearId', 'archived'] as const
+const KEYS = ['yearId', 'division', 'archived'] as const
+
+function isDivision(value: string): value is Division {
+  return value in divisionLabels
+}
 
 export default function ClassesPage() {
   useDocumentTitle('Turmas')
@@ -27,13 +30,14 @@ export default function ClassesPage() {
   const currentYear = useCurrentSchoolYear()
   const yearId = params.yearId || currentYear.data?.id || ''
   const showArchived = params.archived === '1'
+  const division = isDivision(params.division) ? params.division : undefined
   const classes = useClassOptions({
     schoolYearId: yearId || undefined,
+    division,
     isActive: showArchived ? undefined : true,
   })
   const archive = useArchiveClass()
   const [editing, setEditing] = useState<SchoolClass | null | 'new'>(null)
-  const [assigning, setAssigning] = useState<SchoolClass | null>(null)
   const [archiving, setArchiving] = useState<SchoolClass | null>(null)
 
   return (
@@ -49,7 +53,7 @@ export default function ClassesPage() {
       />
 
       <Card aria-label="Filtros de turmas">
-        <div className="grid gap-4 sm:grid-cols-2 sm:items-end">
+        <div className="grid gap-4 sm:grid-cols-3 sm:items-end">
           <Field label="Ano letivo">
             {(props) => (
               <Select
@@ -61,6 +65,22 @@ export default function ClassesPage() {
                   <option key={year.id} value={year.id}>
                     {year.name}
                     {year.isCurrent ? ' (atual)' : ''}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          <Field label="Divisão">
+            {(props) => (
+              <Select
+                {...props}
+                value={division ?? ''}
+                onChange={(event) => setParams({ division: event.target.value || null })}
+              >
+                <option value="">Todas</option>
+                {optionsFrom(divisionLabels).map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
                   </option>
                 ))}
               </Select>
@@ -86,7 +106,11 @@ export default function ClassesPage() {
       )}
       {classes.isPending && <LoadingList label="Carregando turmas…" />}
       {classes.isError && <ErrorState error={classes.error} onRetry={() => classes.refetch()} />}
-      {classes.data?.length === 0 && <EmptyState title="Nenhuma turma neste ano letivo" />}
+      {classes.data?.length === 0 && (
+        <EmptyState
+          title={division ? 'Nenhuma turma nesta divisão' : 'Nenhuma turma neste ano letivo'}
+        />
+      )}
       {classes.data && classes.data.length > 0 && (
         <TableContainer label="Lista de turmas">
           <table className={tableClasses.table}>
@@ -96,10 +120,16 @@ export default function ClassesPage() {
                   Turma
                 </th>
                 <th scope="col" className={tableClasses.th}>
-                  Turno
+                  Modalidade
                 </th>
                 <th scope="col" className={tableClasses.th}>
-                  Sala
+                  Divisão
+                </th>
+                <th scope="col" className={tableClasses.th}>
+                  Professor(a)
+                </th>
+                <th scope="col" className={tableClasses.th}>
+                  Turno
                 </th>
                 <th scope="col" className={tableClasses.th}>
                   Alunos
@@ -124,21 +154,23 @@ export default function ClassesPage() {
                       </Badge>
                     )}
                   </th>
+                  <td className={tableClasses.td}>{schoolClass.modality}</td>
+                  <td className={tableClasses.td}>
+                    <Badge tone={schoolClass.division === 'paralympic' ? 'info' : 'neutral'}>
+                      {divisionLabels[schoolClass.division]}
+                    </Badge>
+                  </td>
+                  <td className={tableClasses.td}>
+                    {schoolClass.teacherName ?? (
+                      <span className="text-fg-muted">Sem professor(a)</span>
+                    )}
+                  </td>
                   <td className={tableClasses.td}>{shiftLabels[schoolClass.shift]}</td>
-                  <td className={tableClasses.td}>{schoolClass.room ?? '—'}</td>
                   <td className={cn(tableClasses.td, 'tabular-nums')}>
                     {schoolClass.studentCount}
                     {schoolClass.capacity ? ` de ${schoolClass.capacity}` : ''}
                   </td>
                   <td className={cn(tableClasses.td, 'whitespace-nowrap text-right')}>
-                    <Button
-                      variant="ghost"
-                      aria-label={`Professores de ${schoolClass.name}`}
-                      onClick={() => setAssigning(schoolClass)}
-                    >
-                      <UsersIcon className="size-4" />
-                      Professores
-                    </Button>
                     <Button
                       variant="ghost"
                       aria-label={`Editar ${schoolClass.name}`}
@@ -171,9 +203,6 @@ export default function ClassesPage() {
           defaultYearId={yearId}
           onClose={() => setEditing(null)}
         />
-      )}
-      {assigning && (
-        <SubjectTeachersDialog schoolClass={assigning} onClose={() => setAssigning(null)} />
       )}
       <ConfirmDialog
         open={archiving !== null}
