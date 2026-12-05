@@ -25,7 +25,6 @@ from apan.modules.roll_calls.domain import attendance_rate
 from apan.modules.roll_calls.schemas import AttendanceQuery
 from apan.modules.school_years import service as school_years
 from apan.modules.students import service as students
-from apan.modules.subjects import service as subjects
 from apan.modules.users import service as users
 
 MEDIA_TYPES = {
@@ -53,7 +52,6 @@ async def _query(session: AsyncSession, actor: Actor, params: ReportParams) -> A
         end=params.date_to,
         class_ids=scope.class_ids,
         class_id=params.class_id,
-        subject_id=params.subject_id,
         student_id=params.student_id,
     )
 
@@ -75,6 +73,7 @@ async def _student_rows(session: AsyncSession, query: AttendanceQuery) -> list[S
                 class_name=class_info[t.class_id].name,
                 present=t.present,
                 absent=t.absent,
+                excused=t.excused,
                 total=t.present + t.absent,
                 attendance_rate=rate,
                 at_risk=domain.is_at_risk(rate),
@@ -103,6 +102,7 @@ def _class_rows(
                 students=len(rows),
                 present=present,
                 absent=absent,
+                excused=sum(r.excused for r in rows),
                 attendance_rate=attendance_rate(present, absent),
                 at_risk_students=sum(1 for r in rows if r.at_risk),
             )
@@ -136,6 +136,7 @@ def _summary(
         students=len({r.student_id for r in rows}),
         present=present,
         absent=absent,
+        excused=sum(r.excused for r in rows),
         attendance_rate=attendance_rate(present, absent),
         at_risk_students=sum(1 for r in rows if r.at_risk),
         min_attendance_rate=MIN_ATTENDANCE_RATE,
@@ -195,13 +196,9 @@ async def export_report(
     records = await roll_calls.records(session, query) if fmt is ExportFormat.XLSX else []
 
     class_ids = {lesson.class_id for lesson in lessons} | {r.class_id for r in student_rows}
-    class_names = {c.id: c.name for c in (await classes.find_many(session, class_ids)).values()}
-    subject_names = {
-        s.id: s.name
-        for s in (
-            await subjects.find_many(session, {lesson.subject_id for lesson in lessons})
-        ).values()
-    }
+    class_map = await classes.find_many(session, class_ids)
+    class_names = {c.id: c.name for c in class_map.values()}
+    modalities = {c.id: c.modality for c in class_map.values()}
     teacher_names = await users.full_names(session, {lesson.taken_by_id for lesson in lessons})
     people = await students.find_many(session, list({r.student_id for r in records}))
 
@@ -212,9 +209,6 @@ async def export_report(
     filters: list[tuple[str, str]] = []
     if params.class_id:
         filters.append(("Turma", class_names.get(params.class_id, "")))
-    if params.subject_id:
-        found = await subjects.find_many(session, [params.subject_id])
-        filters.append(("Disciplina", found[params.subject_id].name if found else ""))
     if params.student_id:
         found_students = await students.find_many(session, [params.student_id])
         if params.student_id in found_students:
@@ -229,10 +223,11 @@ async def export_report(
             export.LessonLine(
                 lesson_date=lesson.lesson_date,
                 class_name=class_names.get(lesson.class_id, ""),
-                subject_name=subject_names.get(lesson.subject_id, ""),
+                modality=modalities.get(lesson.class_id, ""),
                 teacher_name=teacher_names.get(lesson.taken_by_id, ""),
                 present=lesson.present,
                 absent=lesson.absent,
+                excused=lesson.excused,
                 notes=lesson.notes or "",
             )
             for lesson in lessons
@@ -241,10 +236,10 @@ async def export_report(
             export.RecordLine(
                 lesson_date=record.lesson_date,
                 class_name=class_names.get(record.class_id, ""),
-                subject_name=subject_names.get(record.subject_id, ""),
                 enrollment_number=people[record.student_id].enrollment_number,
                 student_name=people[record.student_id].full_name,
                 status=record.status.value,
+                justification=record.justification or "",
             )
             for record in records
             if record.student_id in people

@@ -11,7 +11,14 @@ import { CheckIcon, InfoIcon } from '@/shared/ui/icons'
 import { EmptyState } from '@/shared/ui/States'
 import { notify } from '@/shared/ui/toast.store'
 import { useSaveRollCall } from '../api/roll-call.queries'
-import { countMarks, draftReducer, firstPending, initialDraft } from '../lib/draft'
+import {
+  countMarks,
+  draftReducer,
+  firstPending,
+  firstUnjustified,
+  initialDraft,
+  toAttendances,
+} from '../lib/draft'
 import { StudentMarkRow } from './StudentMarkRow'
 
 type RollCallFormProps = { sheet: RollCallSheet; lockedReason: string | null }
@@ -19,6 +26,7 @@ type RollCallFormProps = { sheet: RollCallSheet; lockedReason: string | null }
 export function RollCallForm({ sheet, lockedReason }: RollCallFormProps) {
   const [draft, dispatch] = useReducer(draftReducer, sheet, initialDraft)
   const [summary, setSummary] = useState<string | null>(null)
+  const [showJustificationErrors, setShowJustificationErrors] = useState(false)
   const listRef = useRef<HTMLUListElement>(null)
   const notesId = useId()
   const save = useSaveRollCall()
@@ -38,18 +46,16 @@ export function RollCallForm({ sheet, lockedReason }: RollCallFormProps) {
     return () => window.removeEventListener('beforeunload', handler)
   }, [hasUnsavedChanges])
 
-  function focusStudent(studentId: string) {
+  function focusStudent(studentId: string, control: 'button' | 'input' = 'button') {
     listRef.current
-      ?.querySelector<HTMLButtonElement>(`[data-student-id="${studentId}"] button`)
+      ?.querySelector<HTMLElement>(`[data-student-id="${studentId}"] ${control}`)
       ?.focus()
   }
 
   function handleSave() {
     setSummary(null)
-    const pending = firstPending(
-      sheet.students.map((s) => s.studentId),
-      draft.marks,
-    )
+    const order = sheet.students.map((s) => s.studentId)
+    const pending = firstPending(order, draft.marks)
     if (pending) {
       setSummary(
         counts.pending === 1
@@ -59,16 +65,19 @@ export function RollCallForm({ sheet, lockedReason }: RollCallFormProps) {
       focusStudent(pending)
       return
     }
+    const unjustified = firstUnjustified(order, draft)
+    if (unjustified) {
+      setShowJustificationErrors(true)
+      setSummary('Escreva o motivo de cada falta justificada antes de salvar.')
+      focusStudent(unjustified, 'input')
+      return
+    }
     save.mutate(
       {
         classId: sheet.classId,
-        subjectId: sheet.subjectId,
         lessonDate: sheet.lessonDate,
         notes: draft.notes.trim() || null,
-        attendances: sheet.students.map((s) => ({
-          studentId: s.studentId,
-          status: draft.marks[s.studentId] ?? 'present',
-        })),
+        attendances: toAttendances(order, draft),
       },
       {
         onSuccess: () => notify.success(`Chamada de ${formatDate(sheet.lessonDate)} salva.`),
@@ -98,7 +107,8 @@ export function RollCallForm({ sheet, lockedReason }: RollCallFormProps) {
       {!isLocked && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-fg-muted">
-            Marque Presente ou Ausente para cada aluno. Use Tab para avançar e Espaço para marcar.
+            Marque Presente, Ausente ou Falta justificada para cada aluno. Faltas justificadas (como
+            viagem para competição) não contam no cálculo da frequência.
           </p>
           <Button variant="secondary" onClick={() => dispatch({ type: 'markAllPresent' })}>
             <CheckIcon className="size-4" />
@@ -114,8 +124,13 @@ export function RollCallForm({ sheet, lockedReason }: RollCallFormProps) {
               key={student.studentId}
               student={student}
               status={draft.marks[student.studentId] ?? null}
+              justification={draft.justifications[student.studentId] ?? ''}
+              showJustificationError={showJustificationErrors}
               disabled={isLocked}
               onMark={(status) => dispatch({ type: 'mark', studentId: student.studentId, status })}
+              onJustify={(value) =>
+                dispatch({ type: 'justify', studentId: student.studentId, value })
+              }
             />
           ))}
         </ul>
@@ -147,6 +162,8 @@ export function RollCallForm({ sheet, lockedReason }: RollCallFormProps) {
           <span className="text-success">{counts.present} presentes</span>
           {' · '}
           <span className="text-danger">{counts.absent} ausentes</span>
+          {' · '}
+          <span className="text-primary-text">{counts.excused} justificadas</span>
           {' · '}
           <span>{counts.pending} sem marcação</span>
         </p>

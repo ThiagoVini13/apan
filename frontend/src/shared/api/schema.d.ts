@@ -334,43 +334,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/subjects": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List Subjects */
-        get: operations["subjects_list"];
-        put?: never;
-        /** Create Subject */
-        post: operations["subjects_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/subjects/{subject_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Subject */
-        get: operations["subjects_get"];
-        put?: never;
-        post?: never;
-        /** Delete Subject */
-        delete: operations["subjects_delete"];
-        options?: never;
-        head?: never;
-        /** Update Subject */
-        patch: operations["subjects_update"];
-        trace?: never;
-    };
     "/api/v1/classes": {
         parameters: {
             query?: never;
@@ -418,24 +381,6 @@ export interface paths {
         put?: never;
         /** Archive Class */
         post: operations["classes_archive"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/classes/{class_id}/subject-teachers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List Subject Teachers */
-        get: operations["classes_subject_teachers_list"];
-        /** Replace Subject Teachers */
-        put: operations["classes_subject_teachers_replace"];
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -628,7 +573,7 @@ export interface paths {
         get: operations["roll_calls_list"];
         /**
          * Upsert Roll Call
-         * @description Creates or replaces the roll call of (classId, subjectId, lessonDate). Safe to retry.
+         * @description Creates or replaces the roll call of (classId, lessonDate). Safe to retry.
          */
         put: operations["roll_calls_upsert"];
         post?: never;
@@ -817,7 +762,10 @@ export interface components {
             /** Attendancerate */
             attendanceRate: number;
         };
-        /** AttendanceIn */
+        /**
+         * AttendanceIn
+         * @description ``justification`` is required for ``excused`` and ignored for the other statuses.
+         */
         AttendanceIn: {
             /**
              * Studentid
@@ -825,6 +773,8 @@ export interface components {
              */
             studentId: string;
             status: components["schemas"]["AttendanceStatus"];
+            /** Justification */
+            justification?: string | null;
         };
         /** AttendanceRead */
         AttendanceRead: {
@@ -834,12 +784,14 @@ export interface components {
              */
             studentId: string;
             status: components["schemas"]["AttendanceStatus"];
+            /** Justification */
+            justification: string | null;
         };
         /**
          * AttendanceStatus
          * @enum {string}
          */
-        AttendanceStatus: "present" | "absent";
+        AttendanceStatus: "present" | "absent" | "excused";
         /** AttendanceSummary */
         AttendanceSummary: {
             /**
@@ -862,6 +814,8 @@ export interface components {
             present: number;
             /** Absent */
             absent: number;
+            /** Excused */
+            excused: number;
             /** Attendancerate */
             attendanceRate: number | null;
             /** Atriskstudents */
@@ -952,6 +906,8 @@ export interface components {
             present: number;
             /** Absent */
             absent: number;
+            /** Excused */
+            excused: number;
             /** Attendancerate */
             attendanceRate: number | null;
             /** Atriskstudents */
@@ -987,6 +943,11 @@ export interface components {
             /** Lowattendancestudents */
             lowAttendanceStudents: components["schemas"]["AtRiskStudent"][];
         };
+        /**
+         * Division
+         * @enum {string}
+         */
+        Division: "olympic" | "paralympic";
         /** EnrollmentCancel */
         EnrollmentCancel: {
             /** Endson */
@@ -1138,13 +1099,6 @@ export interface components {
             /** Total */
             total: number;
         };
-        /** ItemList[SubjectTeacherRead] */
-        ItemList_SubjectTeacherRead_: {
-            /** Items */
-            items: components["schemas"]["SubjectTeacherRead"][];
-            /** Total */
-            total: number;
-        };
         /** ItemList[TermRead] */
         ItemList_TermRead_: {
             /** Items */
@@ -1245,17 +1199,6 @@ export interface components {
             /** Pagesize */
             pageSize: number;
         };
-        /** Page[SubjectRead] */
-        Page_SubjectRead_: {
-            /** Items */
-            items: components["schemas"]["SubjectRead"][];
-            /** Total */
-            total: number;
-            /** Page */
-            page: number;
-            /** Pagesize */
-            pageSize: number;
-        };
         /** Page[UserRead] */
         Page_UserRead_: {
             /** Items */
@@ -1298,20 +1241,12 @@ export interface components {
             classId: string;
             /** Classname */
             className: string;
-            /**
-             * Subjectid
-             * Format: uuid
-             */
-            subjectId: string;
-            /** Subjectname */
-            subjectName: string;
-            /**
-             * Teacherid
-             * Format: uuid
-             */
-            teacherId: string;
+            /** Modality */
+            modality: string;
+            /** Teacherid */
+            teacherId: string | null;
             /** Teachername */
-            teacherName: string;
+            teacherName: string | null;
         };
         /**
          * Relationship
@@ -1335,11 +1270,6 @@ export interface components {
              * Format: uuid
              */
             classId: string;
-            /**
-             * Subjectid
-             * Format: uuid
-             */
-            subjectId: string;
             /**
              * Lessondate
              * Format: date
@@ -1371,6 +1301,8 @@ export interface components {
             presentCount: number;
             /** Absentcount */
             absentCount: number;
+            /** Excusedcount */
+            excusedCount: number;
             /** Attendances */
             attendances: components["schemas"]["AttendanceRead"][];
         };
@@ -1384,11 +1316,6 @@ export interface components {
              * Format: uuid
              */
             classId: string;
-            /**
-             * Subjectid
-             * Format: uuid
-             */
-            subjectId: string;
             /**
              * Lessondate
              * Format: date
@@ -1418,11 +1345,6 @@ export interface components {
              */
             classId: string;
             /**
-             * Subjectid
-             * Format: uuid
-             */
-            subjectId: string;
-            /**
              * Lessondate
              * Format: date
              */
@@ -1433,6 +1355,8 @@ export interface components {
             presentCount: number;
             /** Absentcount */
             absentCount: number;
+            /** Excusedcount */
+            excusedCount: number;
         };
         /** RollCallUpsert */
         RollCallUpsert: {
@@ -1441,11 +1365,6 @@ export interface components {
              * Format: uuid
              */
             classId: string;
-            /**
-             * Subjectid
-             * Format: uuid
-             */
-            subjectId: string;
             /**
              * Lessondate
              * Format: date
@@ -1465,8 +1384,11 @@ export interface components {
             schoolYearId: string;
             /** Name */
             name: string;
-            /** Grade */
-            grade: string;
+            /** Modality */
+            modality: string;
+            division: components["schemas"]["Division"];
+            /** Teacherid */
+            teacherId?: string | null;
             shift: components["schemas"]["Shift"];
             /** Room */
             room?: string | null;
@@ -1487,8 +1409,13 @@ export interface components {
             schoolYearId: string;
             /** Name */
             name: string;
-            /** Grade */
-            grade: string;
+            /** Modality */
+            modality: string;
+            division: components["schemas"]["Division"];
+            /** Teacherid */
+            teacherId: string | null;
+            /** Teachername */
+            teacherName: string | null;
             shift: components["schemas"]["Shift"];
             /** Room */
             room: string | null;
@@ -1502,12 +1429,18 @@ export interface components {
              */
             studentCount: number;
         };
-        /** SchoolClassUpdate */
+        /**
+         * SchoolClassUpdate
+         * @description ``teacherId: null`` removes the teacher; leaving it out keeps the current one.
+         */
         SchoolClassUpdate: {
             /** Name */
             name?: string | null;
-            /** Grade */
-            grade?: string | null;
+            /** Modality */
+            modality?: string | null;
+            division?: components["schemas"]["Division"] | null;
+            /** Teacherid */
+            teacherId?: string | null;
             shift?: components["schemas"]["Shift"] | null;
             /** Room */
             room?: string | null;
@@ -1579,6 +1512,8 @@ export interface components {
             /** Enrollmentnumber */
             enrollmentNumber: string;
             status: components["schemas"]["AttendanceStatus"] | null;
+            /** Justification */
+            justification: string | null;
         };
         /**
          * Shift
@@ -1649,7 +1584,10 @@ export interface components {
             /** Currentenrollmentid */
             currentEnrollmentId?: string | null;
         };
-        /** StudentReportRow */
+        /**
+         * StudentReportRow
+         * @description ``total`` counts the lessons that weigh on the rate: excused absences are left out.
+         */
         StudentReportRow: {
             /**
              * Studentid
@@ -1671,6 +1609,8 @@ export interface components {
             present: number;
             /** Absent */
             absent: number;
+            /** Excused */
+            excused: number;
             /** Total */
             total: number;
             /** Attendancerate */
@@ -1684,69 +1624,6 @@ export interface components {
             fullName?: string | null;
             /** Birthdate */
             birthDate?: string | null;
-        };
-        /** SubjectCreate */
-        SubjectCreate: {
-            /** Name */
-            name: string;
-            /** Code */
-            code: string;
-        };
-        /** SubjectRead */
-        SubjectRead: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Name */
-            name: string;
-            /** Code */
-            code: string;
-        };
-        /** SubjectTeacherAssignment */
-        SubjectTeacherAssignment: {
-            /**
-             * Subjectid
-             * Format: uuid
-             */
-            subjectId: string;
-            /**
-             * Teacherid
-             * Format: uuid
-             */
-            teacherId: string;
-        };
-        /** SubjectTeacherRead */
-        SubjectTeacherRead: {
-            /**
-             * Subjectid
-             * Format: uuid
-             */
-            subjectId: string;
-            /** Subjectname */
-            subjectName: string;
-            /** Subjectcode */
-            subjectCode: string;
-            /**
-             * Teacherid
-             * Format: uuid
-             */
-            teacherId: string;
-            /** Teachername */
-            teacherName: string;
-        };
-        /** SubjectTeachersReplace */
-        SubjectTeachersReplace: {
-            /** Items */
-            items: components["schemas"]["SubjectTeacherAssignment"][];
-        };
-        /** SubjectUpdate */
-        SubjectUpdate: {
-            /** Name */
-            name?: string | null;
-            /** Code */
-            code?: string | null;
         };
         /** TermCreate */
         TermCreate: {
@@ -2675,167 +2552,6 @@ export interface operations {
             };
         };
     };
-    subjects_list: {
-        parameters: {
-            query?: {
-                q?: string | null;
-                page?: number;
-                pageSize?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Page_SubjectRead_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    subjects_create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SubjectCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SubjectRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    subjects_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                subject_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SubjectRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    subjects_delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                subject_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    subjects_update: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                subject_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SubjectUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SubjectRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     classes_list: {
         parameters: {
             query?: {
@@ -2843,6 +2559,8 @@ export interface operations {
                 pageSize?: number;
                 schoolYearId?: string | null;
                 shift?: components["schemas"]["Shift"] | null;
+                division?: components["schemas"]["Division"] | null;
+                teacherId?: string | null;
                 isActive?: boolean | null;
                 q?: string | null;
             };
@@ -2989,72 +2707,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SchoolClassRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    classes_subject_teachers_list: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                class_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ItemList_SubjectTeacherRead_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    classes_subject_teachers_replace: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                class_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SubjectTeachersReplace"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ItemList_SubjectTeacherRead_"];
                 };
             };
             /** @description Validation Error */
@@ -3576,7 +3228,6 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 classId?: string | null;
-                subjectId?: string | null;
                 date?: string | null;
                 from?: string | null;
                 to?: string | null;
@@ -3644,7 +3295,6 @@ export interface operations {
         parameters: {
             query: {
                 classId: string;
-                subjectId: string;
                 date: string;
             };
             header?: never;
@@ -3710,7 +3360,6 @@ export interface operations {
                 from: string;
                 to: string;
                 classId?: string | null;
-                subjectId?: string | null;
                 studentId?: string | null;
             };
             header?: never;
@@ -3745,7 +3394,6 @@ export interface operations {
                 from: string;
                 to: string;
                 classId?: string | null;
-                subjectId?: string | null;
                 studentId?: string | null;
             };
             header?: never;
@@ -3780,7 +3428,6 @@ export interface operations {
                 from: string;
                 to: string;
                 classId?: string | null;
-                subjectId?: string | null;
                 studentId?: string | null;
             };
             header?: never;
@@ -3815,7 +3462,6 @@ export interface operations {
                 from: string;
                 to: string;
                 classId?: string | null;
-                subjectId?: string | null;
                 studentId?: string | null;
             };
             header?: never;
@@ -3851,7 +3497,6 @@ export interface operations {
                 from: string;
                 to: string;
                 classId?: string | null;
-                subjectId?: string | null;
                 studentId?: string | null;
             };
             header?: never;

@@ -29,14 +29,12 @@ def _params(
     date_from: Annotated[date, Query(alias="from")],
     date_to: Annotated[date, Query(alias="to")],
     class_id: Annotated[UUID | None, Query(alias="classId")] = None,
-    subject_id: Annotated[UUID | None, Query(alias="subjectId")] = None,
     student_id: Annotated[UUID | None, Query(alias="studentId")] = None,
 ) -> ReportParams:
     return ReportParams(
         date_from=date_from,
         date_to=date_to,
         class_id=class_id,
-        subject_id=subject_id,
         student_id=student_id,
     )
 

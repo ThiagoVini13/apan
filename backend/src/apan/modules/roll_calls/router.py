@@ -21,14 +21,12 @@ router = APIRouter(prefix="/roll-calls", tags=["roll-calls"], dependencies=[Depe
 
 def _filters(
     class_id: Annotated[UUID | None, Query(alias="classId")] = None,
-    subject_id: Annotated[UUID | None, Query(alias="subjectId")] = None,
     lesson_date: Annotated[date | None, Query(alias="date")] = None,
     date_from: Annotated[date | None, Query(alias="from")] = None,
     date_to: Annotated[date | None, Query(alias="to")] = None,
 ) -> RollCallFilters:
     return RollCallFilters(
         class_id=class_id,
-        subject_id=subject_id,
         lesson_date=lesson_date,
         date_from=date_from,
         date_to=date_to,
@@ -51,11 +49,10 @@ async def get_sheet(
     settings: SettingsDep,
     actor: CurrentActor,
     class_id: Annotated[UUID, Query(alias="classId")],
-    subject_id: Annotated[UUID, Query(alias="subjectId")],
     lesson_date: Annotated[date, Query(alias="date")],
 ) -> RollCallSheet:
     """Roster of a lesson with any marks already saved, and whether it can be edited."""
-    return await service.get_sheet(session, settings, actor, class_id, subject_id, lesson_date)
+    return await service.get_sheet(session, settings, actor, class_id, lesson_date)
 
 
 @router.put("", response_model=RollCallRead, operation_id="roll_calls_upsert")
@@ -66,7 +63,7 @@ async def upsert_roll_call(
     actor: CurrentActor,
     client: ClientInfoDep,
 ) -> RollCallRead:
-    """Creates or replaces the roll call of (classId, subjectId, lessonDate). Safe to retry."""
+    """Creates or replaces the roll call of (classId, lessonDate). Safe to retry."""
     return await service.upsert(session, settings, actor, body, client)
 
 

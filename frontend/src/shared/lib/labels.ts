@@ -1,6 +1,7 @@
 import type {
   AttendanceStatus,
   CalendarDayKind,
+  Division,
   EnrollmentStatus,
   Relationship,
   Role,
@@ -13,6 +14,11 @@ export const shiftLabels: Record<Shift, string> = {
   evening: 'Noite',
 }
 
+export const divisionLabels: Record<Division, string> = {
+  olympic: 'Olímpica',
+  paralympic: 'Paralímpica',
+}
+
 export const roleLabels: Record<Role, string> = {
   admin: 'Administração',
   teacher: 'Professor(a)',
@@ -21,6 +27,7 @@ export const roleLabels: Record<Role, string> = {
 export const attendanceLabels: Record<AttendanceStatus, string> = {
   present: 'Presente',
   absent: 'Ausente',
+  excused: 'Falta justificada',
 }
 
 export const relationshipLabels: Record<Relationship, string> = {

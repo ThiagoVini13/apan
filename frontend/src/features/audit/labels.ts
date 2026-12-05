@@ -7,7 +7,6 @@ export const actionGroups = [
   { prefix: 'roll_calls.', label: 'Chamadas' },
   { prefix: 'reports.', label: 'Relatórios exportados' },
   { prefix: 'classes.', label: 'Turmas' },
-  { prefix: 'subjects.', label: 'Disciplinas' },
   { prefix: 'school_years.', label: 'Anos letivos' },
 ]
 

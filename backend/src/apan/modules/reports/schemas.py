@@ -14,11 +14,12 @@ class ReportParams(ApiModel):
     date_from: date
     date_to: date
     class_id: UUID | None = None
-    subject_id: UUID | None = None
     student_id: UUID | None = None
 
 
 class StudentReportRow(ApiModel):
+    """``total`` counts the lessons that weigh on the rate: excused absences are left out."""
+
     student_id: UUID
     full_name: str
     enrollment_number: str
@@ -26,6 +27,7 @@ class StudentReportRow(ApiModel):
     class_name: str
     present: int
     absent: int
+    excused: int
     total: int
     attendance_rate: float | None
     at_risk: bool
@@ -38,6 +40,7 @@ class ClassReportRow(ApiModel):
     students: int
     present: int
     absent: int
+    excused: int
     attendance_rate: float | None
     at_risk_students: int
 
@@ -50,6 +53,7 @@ class AttendanceSummary(ApiModel):
     students: int
     present: int
     absent: int
+    excused: int
     attendance_rate: float | None
     at_risk_students: int
     min_attendance_rate: float

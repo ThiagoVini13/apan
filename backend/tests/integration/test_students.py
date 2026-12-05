@@ -13,8 +13,7 @@ STUDENTS = "/api/v1/students"
 async def _class_with_teacher(seed: Seed) -> tuple[dict[str, str], dict[str, str]]:
     year = await seed.year()
     school_class = await seed.school_class(year["id"])
-    subject = await seed.subject()
-    _, teacher = await seed.teacher_in_class(school_class["id"], subject["id"])
+    _, teacher = await seed.teacher_in_class(school_class["id"])
     return school_class, teacher
 
 

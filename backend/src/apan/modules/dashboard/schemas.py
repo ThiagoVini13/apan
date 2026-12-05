@@ -7,10 +7,9 @@ from apan.core.schemas import ApiModel
 class PendingRollCall(ApiModel):
     class_id: UUID
     class_name: str
-    subject_id: UUID
-    subject_name: str
-    teacher_id: UUID
-    teacher_name: str
+    modality: str
+    teacher_id: UUID | None
+    teacher_name: str | None
 
 
 class AtRiskStudent(ApiModel):

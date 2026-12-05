@@ -5,48 +5,63 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apan.core.context import AccessScope, Actor, ClientInfo, Role
 from apan.core.errors import ConflictError, FieldError, NotFoundError, ValidationError
-from apan.core.pagination import ItemList, Page, PageParams
+from apan.core.pagination import Page, PageParams
 from apan.modules.audit import service as audit
 from apan.modules.classes import repository
 from apan.modules.classes.models import SchoolClass
 from apan.modules.classes.schemas import (
     ClassFilters,
     ClassInfo,
+    Division,
     SchoolClassCreate,
     SchoolClassRead,
     SchoolClassUpdate,
-    SubjectTeacherRead,
-    SubjectTeachersReplace,
+    Shift,
 )
 from apan.modules.school_years import service as school_years
-from apan.modules.subjects import service as subjects
 from apan.modules.users import service as users
 
 ENTITY = "school_class"
-REQUIRED_FIELDS = frozenset({"name", "grade", "shift"})
+REQUIRED_FIELDS = frozenset({"name", "modality", "division", "shift"})
 
 
 def _not_found() -> NotFoundError:
     return NotFoundError(code="class_not_found")
 
 
-def _read(school_class: SchoolClass, student_count: int) -> SchoolClassRead:
-    return SchoolClassRead.model_validate(
-        {**_columns(school_class), "student_count": student_count}
+def _read(
+    school_class: SchoolClass, student_count: int, teacher_names: dict[UUID, str]
+) -> SchoolClassRead:
+    return SchoolClassRead(
+        id=school_class.id,
+        school_year_id=school_class.school_year_id,
+        name=school_class.name,
+        modality=school_class.modality,
+        division=Division(school_class.division),
+        teacher_id=school_class.teacher_id,
+        teacher_name=teacher_names.get(school_class.teacher_id)
+        if school_class.teacher_id
+        else None,
+        shift=Shift(school_class.shift),
+        room=school_class.room,
+        capacity=school_class.capacity,
+        is_active=school_class.is_active,
+        student_count=student_count,
     )
 
 
-def _columns(school_class: SchoolClass) -> dict[str, object]:
-    return {
-        "id": school_class.id,
-        "school_year_id": school_class.school_year_id,
-        "name": school_class.name,
-        "grade": school_class.grade,
-        "shift": school_class.shift,
-        "room": school_class.room,
-        "capacity": school_class.capacity,
-        "is_active": school_class.is_active,
-    }
+async def _read_one(
+    session: AsyncSession, school_class: SchoolClass, student_count: int
+) -> SchoolClassRead:
+    ids = [school_class.teacher_id] if school_class.teacher_id else []
+    return _read(school_class, student_count, await users.full_names(session, ids))
+
+
+async def _ensure_teacher(session: AsyncSession, teacher_id: UUID) -> None:
+    if teacher_id not in await users.teachers_by_id(session, [teacher_id]):
+        raise ValidationError(
+            code="teacher_not_found", field_errors=[FieldError("teacherId", "teacher_not_found")]
+        )
 
 
 # --------------------------------------------------------------------------- access scope
@@ -89,14 +104,15 @@ async def list_classes(
 ) -> Page[SchoolClassRead]:
     scope = await scope_for(session, actor)
     rows, total = await repository.list_page(session, filters, scope, page)
-    return Page[SchoolClassRead].build([_read(c, n) for c, n in rows], total, page)
+    names = await users.full_names(session, {c.teacher_id for c, _ in rows if c.teacher_id})
+    return Page[SchoolClassRead].build([_read(c, n, names) for c, n in rows], total, page)
 
 
 async def get_class(session: AsyncSession, actor: Actor, class_id: UUID) -> SchoolClassRead:
     found = await repository.get_with_count(session, class_id, await scope_for(session, actor))
     if found is None:
         raise _not_found()
-    return _read(*found)
+    return await _read_one(session, *found)
 
 
 async def _ensure_unique_name(
@@ -121,10 +137,14 @@ async def create_class(
             field_errors=[FieldError("schoolYearId", "school_year_not_found")],
         )
     await _ensure_unique_name(session, data.school_year_id, data.name, data.shift)
+    if data.teacher_id is not None:
+        await _ensure_teacher(session, data.teacher_id)
     school_class = SchoolClass(
         school_year_id=data.school_year_id,
         name=data.name,
-        grade=data.grade,
+        modality=data.modality,
+        division=data.division,
+        teacher_id=data.teacher_id,
         shift=data.shift,
         room=data.room,
         capacity=data.capacity,
@@ -141,7 +161,7 @@ async def create_class(
         entity_id=school_class.id,
     )
     await session.commit()
-    return _read(school_class, 0)
+    return await _read_one(session, school_class, 0)
 
 
 async def update_class(
@@ -163,6 +183,8 @@ async def update_class(
             code="capacity_below_enrollments",
             field_errors=[FieldError("capacity", "capacity_below_enrollments")],
         )
+    if data.teacher_id is not None and data.teacher_id != school_class.teacher_id:
+        await _ensure_teacher(session, data.teacher_id)
     for field in data.model_fields_set:
         value = getattr(data, field)
         if value is None and field in REQUIRED_FIELDS:
@@ -180,7 +202,7 @@ async def update_class(
     )
     await session.commit()
     await session.refresh(school_class)
-    return _read(school_class, student_count)
+    return await _read_one(session, school_class, student_count)
 
 
 async def archive_class(
@@ -201,72 +223,9 @@ async def archive_class(
         )
         await session.commit()
         await session.refresh(school_class)
-    return _read(school_class, await repository.count_active_students(session, class_id))
-
-
-# --------------------------------------------------------------------------- subject teachers
-
-
-async def list_subject_teachers(
-    session: AsyncSession, actor: Actor, class_id: UUID
-) -> ItemList[SubjectTeacherRead]:
-    await require_class(session, actor, class_id)
-    assignments = await repository.list_assignments(session, class_id)
-    subject_map = await subjects.find_many(session, {a.subject_id for a in assignments})
-    teacher_names = await users.full_names(session, {a.teacher_id for a in assignments})
-    items = [
-        SubjectTeacherRead(
-            subject_id=a.subject_id,
-            subject_name=subject_map[a.subject_id].name,
-            subject_code=subject_map[a.subject_id].code,
-            teacher_id=a.teacher_id,
-            teacher_name=teacher_names.get(a.teacher_id, ""),
-        )
-        for a in assignments
-    ]
-    items.sort(key=lambda item: item.subject_name)
-    return ItemList[SubjectTeacherRead].of(items)
-
-
-async def replace_subject_teachers(
-    session: AsyncSession,
-    actor: Actor,
-    class_id: UUID,
-    data: SubjectTeachersReplace,
-    client: ClientInfo,
-) -> ItemList[SubjectTeacherRead]:
-    if await repository.get(session, class_id, for_update=True) is None:
-        raise _not_found()
-
-    errors: list[FieldError] = []
-    seen: set[UUID] = set()
-    subject_map = await subjects.find_many(session, {i.subject_id for i in data.items})
-    teachers = await users.teachers_by_id(session, {i.teacher_id for i in data.items})
-    for index, item in enumerate(data.items):
-        if item.subject_id in seen:
-            errors.append(FieldError(f"items.{index}.subjectId", "duplicate_subject"))
-        seen.add(item.subject_id)
-        if item.subject_id not in subject_map:
-            errors.append(FieldError(f"items.{index}.subjectId", "subject_not_found"))
-        if item.teacher_id not in teachers:
-            errors.append(FieldError(f"items.{index}.teacherId", "teacher_not_found"))
-    if errors:
-        raise ValidationError(code="invalid_subject_teachers", field_errors=errors)
-
-    await repository.replace_assignments(
-        session, class_id, [(i.subject_id, i.teacher_id) for i in data.items]
+    return await _read_one(
+        session, school_class, await repository.count_active_students(session, class_id)
     )
-    audit.record(
-        session,
-        "classes.subject_teachers_replaced",
-        client=client,
-        actor_id=actor.user_id,
-        entity_type=ENTITY,
-        entity_id=class_id,
-        details={"count": len(data.items)},
-    )
-    await session.commit()
-    return await list_subject_teachers(session, actor, class_id)
 
 
 async def active_classes_in_year(
@@ -277,25 +236,3 @@ async def active_classes_in_year(
         ClassInfo.model_validate(c)
         for c in await repository.active_in_year(session, school_year_id, scope)
     ]
-
-
-async def lesson_assignments(
-    session: AsyncSession, actor: Actor, class_ids: Iterable[UUID]
-) -> list[tuple[UUID, UUID, UUID]]:
-    """(class_id, subject_id, teacher_id) for the given classes; teachers see only their own."""
-    teacher_id = None if actor.is_admin else actor.user_id
-    return [
-        (a.class_id, a.subject_id, a.teacher_id)
-        for a in await repository.assignments_for_classes(session, class_ids, teacher_id)
-    ]
-
-
-async def teacher_subject_ids(
-    session: AsyncSession, class_id: UUID, teacher_id: UUID
-) -> frozenset[UUID]:
-    """Subjects a teacher teaches in a class (roll call authorization)."""
-    return frozenset(
-        a.subject_id
-        for a in await repository.list_assignments(session, class_id)
-        if a.teacher_id == teacher_id
-    )

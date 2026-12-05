@@ -7,7 +7,7 @@ from pydantic import Field, StringConstraints
 from apan.core.schemas import ApiInput, ApiModel
 
 ClassName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
-Grade = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20)]
+Modality = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
 Room = Annotated[str, StringConstraints(strip_whitespace=True, max_length=50)]
 Capacity = Annotated[int, Field(ge=1, le=500)]
 
@@ -18,11 +18,19 @@ class Shift(StrEnum):
     EVENING = "evening"
 
 
+class Division(StrEnum):
+    OLYMPIC = "olympic"
+    PARALYMPIC = "paralympic"
+
+
 class SchoolClassRead(ApiModel):
     id: UUID
     school_year_id: UUID
     name: str
-    grade: str
+    modality: str
+    division: Division
+    teacher_id: UUID | None
+    teacher_name: str | None
     shift: Shift
     room: str | None
     capacity: int | None
@@ -33,15 +41,21 @@ class SchoolClassRead(ApiModel):
 class SchoolClassCreate(ApiInput):
     school_year_id: UUID
     name: ClassName
-    grade: Grade
+    modality: Modality
+    division: Division
+    teacher_id: UUID | None = None
     shift: Shift
     room: Room | None = None
     capacity: Capacity | None = None
 
 
 class SchoolClassUpdate(ApiInput):
+    """``teacherId: null`` removes the teacher; leaving it out keeps the current one."""
+
     name: ClassName | None = None
-    grade: Grade | None = None
+    modality: Modality | None = None
+    division: Division | None = None
+    teacher_id: UUID | None = None
     shift: Shift | None = None
     room: Room | None = None
     capacity: Capacity | None = None
@@ -50,25 +64,10 @@ class SchoolClassUpdate(ApiInput):
 class ClassFilters(ApiModel):
     school_year_id: UUID | None = None
     shift: Shift | None = None
+    division: Division | None = None
+    teacher_id: UUID | None = None
     is_active: bool | None = None
     q: str | None = None
-
-
-class SubjectTeacherRead(ApiModel):
-    subject_id: UUID
-    subject_name: str
-    subject_code: str
-    teacher_id: UUID
-    teacher_name: str
-
-
-class SubjectTeacherAssignment(ApiInput):
-    subject_id: UUID
-    teacher_id: UUID
-
-
-class SubjectTeachersReplace(ApiInput):
-    items: Annotated[list[SubjectTeacherAssignment], Field(max_length=50)]
 
 
 class ClassInfo(ApiModel):
@@ -77,5 +76,8 @@ class ClassInfo(ApiModel):
     id: UUID
     school_year_id: UUID
     name: str
+    modality: str
+    division: Division
+    teacher_id: UUID | None
     is_active: bool
     capacity: int | None

@@ -19,14 +19,15 @@
 
 API REST para o sistema de controle de frequência escolar (consumida pela SPA React).
 
-- **Módulos funcionais:** autenticação (login), usuários, anos letivos e calendário, disciplinas, turmas, vínculo turma–disciplina–professor, alunos e responsáveis, matrículas, chamadas (roll calls), relatórios/exportação, dashboard, auditoria.
+- **Módulos funcionais:** autenticação (login), usuários, anos letivos e calendário, turmas (modalidade, divisão olímpica/paralímpica e professor), alunos e responsáveis, matrículas, chamadas (roll calls), relatórios/exportação, dashboard, auditoria.
 - **Perfis:** `admin` (gestão completa) e `teacher` (apenas as próprias turmas). O modelo de papéis deve permitir novos perfis (ex.: `coordinator`) sem refatoração.
 - **Regras de negócio chave:**
   - Frequência mínima legal de **75%** (constante única `MIN_ATTENDANCE_RATE`).
   - Idade mínima de matrícula: 3 anos; menor de 18 anos exige ao menos um responsável.
-  - Chamada única por `(class, subject, lesson_date)`; salvar é **idempotente** (upsert).
+  - Chamada única por `(class, lesson_date)`; salvar é **idempotente** (upsert).
+  - Cada registro é `present`, `absent` ou `excused` (falta justificada, com motivo obrigatório de até 300 caracteres). Faltas justificadas **não entram** no cálculo da frequência: `taxa = presenças / (presenças + faltas)`.
   - Chamada só aceita alunos com matrícula ativa na turma na data da aula.
-  - Professor só registra chamada de turma/disciplina a que está vinculado e dentro da janela de edição configurável; `admin` edita sempre.
+  - Professor só registra chamada das turmas em que é o professor responsável e dentro da janela de edição configurável; `admin` edita sempre.
   - Dias letivos de relatório descontam feriados/recessos do calendário escolar.
 - **Dados de menores de idade:** tratamento sujeito à **LGPD** (seção 11).
 
@@ -129,7 +130,6 @@ backend/
 │       ├── auth/
 │       ├── users/
 │       ├── school_years/
-│       ├── subjects/
 │       ├── classes/
 │       ├── students/
 │       │   ├── router.py
@@ -172,17 +172,15 @@ backend/
 | `school_years` | `id`, `name`, `starts_on`, `ends_on`, `is_current` | Único registro `is_current` (índice parcial) |
 | `terms` | `id`, `school_year_id`, `name`, `starts_on`, `ends_on` | Bimestres/trimestres |
 | `calendar_days` | `id`, `school_year_id`, `day`, `kind`, `description` | `holiday`, `recess`, `non_school_day`, `extra_school_day` |
-| `subjects` | `id`, `name`, `code` | `code` único |
-| `school_classes` | `id`, `school_year_id`, `name`, `grade`, `shift`, `room`, `capacity`, `is_active` | Único `(school_year_id, name, shift)` |
-| `class_subject_teachers` | `id`, `class_id`, `subject_id`, `teacher_id` | Único `(class_id, subject_id)`; `teacher_id` deve ter papel `teacher` |
+| `school_classes` | `id`, `school_year_id`, `name`, `modality`, `division`, `teacher_id`, `shift`, `room`, `capacity`, `is_active` | Único `(school_year_id, name, shift)`; `division` é `olympic` ou `paralympic`; `teacher_id` (opcional) deve ter papel `teacher` e define o escopo do professor |
 | `students` | `id`, `enrollment_number` (único), `full_name`, `birth_date`, `archived_at` | Dados mínimos (LGPD) |
 | `guardians` | `id`, `student_id`, `full_name`, `phone`, `relationship`, `is_primary` | Um `is_primary` por aluno |
 | `enrollments` | `id`, `student_id`, `class_id`, `status`, `starts_on`, `ends_on` | `active`, `transferred`, `cancelled`, `completed`; **uma matrícula ativa por aluno por ano letivo** |
-| `roll_calls` | `id`, `class_id`, `subject_id`, `lesson_date`, `taken_by_id`, `notes` | Único `(class_id, subject_id, lesson_date)` |
-| `attendance_records` | `roll_call_id`, `student_id`, `status` | PK composta; `present` ou `absent` |
+| `roll_calls` | `id`, `class_id`, `lesson_date`, `taken_by_id`, `notes` | Único `(class_id, lesson_date)` |
+| `attendance_records` | `roll_call_id`, `student_id`, `status`, `justification` | PK composta; `present`, `absent` ou `excused`; `justification` existe se e só se `excused` |
 | `audit_logs` | `id`, `actor_id`, `action`, `entity_type`, `entity_id`, `metadata` (jsonb), `ip`, `user_agent`, `created_at` | **Append-only** (sem `UPDATE`/`DELETE` para a role da aplicação) |
 
-Fase 2 (não implementar agora, mas não bloquear no modelo): justificativa de faltas, MFA (TOTP), múltiplas unidades/escolas.
+Fase 2 (não implementar agora, mas não bloquear no modelo): MFA (TOTP), múltiplas unidades/escolas.
 
 ### 5.2 Convenções de banco
 
@@ -271,12 +269,11 @@ class TimestampMixin:
 | Recurso | `admin` | `teacher` |
 |---|---|---|
 | Usuários | CRUD, ativar/desativar | Ler/atualizar o próprio perfil, trocar a própria senha |
-| Anos letivos, calendário, disciplinas | CRUD | Leitura |
-| Turmas | CRUD | Leitura apenas das turmas vinculadas |
-| Vínculos turma–disciplina–professor | CRUD | Leitura dos próprios |
+| Anos letivos, calendário | CRUD | Leitura |
+| Turmas (incluindo o professor responsável) | CRUD | Leitura apenas das turmas em que é o professor |
 | Alunos, responsáveis | CRUD | Leitura dos alunos das turmas vinculadas |
 | Matrículas | CRUD | Leitura |
-| Chamadas | Ler/escrever em qualquer turma | Ler/escrever nas turmas/disciplinas vinculadas, dentro da janela de edição |
+| Chamadas | Ler/escrever em qualquer turma | Ler/escrever nas próprias turmas, dentro da janela de edição |
 | Relatórios e exportação | Todas as turmas | Somente as próprias turmas |
 | Auditoria | Leitura | Sem acesso |
 
@@ -292,7 +289,7 @@ Regras:
 ## 7. Convenções da API
 
 - **Prefixo e versão:** `/api/v1`. Mudança incompatível cria `/api/v2`; nunca quebrar `v1`.
-- **Recursos (inglês, plural, kebab-case):** `/students`, `/classes`, `/school-years`, `/subjects`, `/enrollments`, `/roll-calls`, `/users`, `/reports`, `/audit-logs`.
+- **Recursos (inglês, plural, kebab-case):** `/students`, `/classes`, `/school-years`, `/enrollments`, `/roll-calls`, `/users`, `/reports`, `/audit-logs`.
 - **Verbos HTTP:** `GET` leitura, `POST` criação (201 + `Location`), `PUT` substituição/upsert idempotente, `PATCH` atualização parcial, `DELETE` remoção/arquivamento (204).
 - **JSON em `camelCase`**, Python em `snake_case`: `alias_generator=to_camel` no schema base. Parâmetros de query seguem o mesmo padrão via modelos de query do FastAPI (`classId`, `studentId`, `from`, `to`).
 - **Schemas separados por intenção:** `XCreate`, `XUpdate`, `XRead`, `XFilters`. Entrada com `extra="forbid"` (anti mass-assignment). Resposta com `response_model` explícito; campos sensíveis (`passwordHash`, tokens) **nunca** existem em schema de saída.
@@ -316,7 +313,7 @@ Regras:
 
 - `code` é **estável, em inglês e `snake_case`** (`student_not_found`, `invalid_credentials`, `account_locked`, `roll_call_locked`, `class_capacity_exceeded`...). É o contrato que o frontend traduz. `detail` é só para desenvolvedores e nunca vai para a tela.
 - **Status:** 400 (requisição inválida), 401 (não autenticado), 403 (autenticado sem papel), 404 (inexistente **ou fora do escopo**), 409 (conflito/versão/duplicidade), 422 (validação), 429 (rate limit). Nunca expor stack trace.
-- **Idempotência:** `PUT /roll-calls` com `(classId, subjectId, lessonDate)` faz upsert e é seguro para reenvio (essencial com internet instável).
+- **Idempotência:** `PUT /roll-calls` com `(classId, lessonDate)` faz upsert e é seguro para reenvio (essencial com internet instável).
 - **Concorrência:** entidades com `version` aceitam `If-Match`/campo `version` e respondem `409 version_conflict`.
 - **Exportação:** `GET /reports/attendance/export?format=xlsx|csv` em resposta de streaming com `Content-Disposition` seguro; exportação é evento auditado.
 - **OpenAPI** é fonte de verdade: tags, `operation_id` estáveis, exemplos e respostas de erro documentadas. `/docs` e `/openapi.json` desativados ou protegidos em produção.
@@ -328,14 +325,12 @@ auth          POST /auth/login | /auth/refresh | /auth/logout | /auth/password/*
 users         GET,POST /users   GET,PATCH /users/{id}   POST /users/{id}/deactivate | /activate
 school-years  GET,POST /school-years   GET,PATCH,DELETE /school-years/{id}
               GET,POST /school-years/{id}/terms | /school-years/{id}/calendar-days
-subjects      GET,POST /subjects   GET,PATCH,DELETE /subjects/{id}
 classes       GET,POST /classes   GET,PATCH /classes/{id}   POST /classes/{id}/archive
-              GET,PUT /classes/{id}/subject-teachers
               GET /classes/{id}/students
 students      GET,POST /students   GET,PATCH /students/{id}   POST /students/{id}/archive
               GET,POST /students/{id}/guardians   PATCH,DELETE /students/{id}/guardians/{gid}
 enrollments   GET,POST /enrollments   POST /enrollments/{id}/transfer | /cancel
-roll-calls    GET /roll-calls?classId&subjectId&date   PUT /roll-calls   GET /roll-calls/{id}
+roll-calls    GET /roll-calls?classId&date   GET /roll-calls/sheet   PUT /roll-calls   GET /roll-calls/{id}
 dashboard     GET /dashboard/today
 reports       GET /reports/attendance/summary | /by-class | /low-attendance | /export
 audit-logs    GET /audit-logs
@@ -723,7 +718,7 @@ Ao gerar ou modificar código neste repositório:
 
 1. **Multi-unidade/escola:** o protótipo menciona "unidade". Se houver mais de uma escola, adicionar `school_id` desde o início (escopo de acesso e índices dependem disso).
 2. **E-mail transacional:** o texto de e-mails (convite, redefinição de senha) é voltado ao usuário e precisaria estar em pt-BR em templates do backend. Confirmar se essa exceção à regra "backend sem texto em português" é aceita.
-3. **Faltas justificadas** e seu efeito no cálculo dos 75%: definir regra de negócio com a coordenação.
+3. ~~**Faltas justificadas**~~ — decidido: status `excused` na própria chamada, com motivo obrigatório, fora do cálculo dos 75%.
 4. **Janela de edição da chamada** para professores (quantos dias) e quem pode reabrir.
 5. **MFA** para `admin` (TOTP) já na v1 ou na fase 2.
 6. **Provedor de e-mail** e **hospedagem** (define gerenciador de segredos, proxy e estratégia de backup).

@@ -1,12 +1,16 @@
 import { screen, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { expectNoA11yViolations } from '@/test/a11y'
 import { admin } from '@/test/db'
 import { renderApp } from '@/test/render'
 import { server } from '@/test/server'
 
 const PATH = '/reports?from=2026-11-01&to=2026-11-30'
+
+beforeAll(async () => {
+  await import('./ReportsPage')
+})
 
 describe('reports page', () => {
   it('shows totals, classes and students for the period', async () => {
@@ -17,6 +21,8 @@ describe('reports page', () => {
     ).toBeInTheDocument()
     expect(screen.getByText('78,6%')).toBeInTheDocument()
     expect(screen.getByText('20 dias letivos no período')).toBeInTheDocument()
+    expect(screen.getByText('Faltas justificadas')).toBeInTheDocument()
+    expect(screen.getByText('Não contam no cálculo da frequência')).toBeInTheDocument()
     const table = within(
       await screen.findByRole('region', { name: 'Tabela de frequência por aluno' }),
     )

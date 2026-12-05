@@ -81,9 +81,9 @@ export const ShieldIcon = createIcon(
   ['M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z'],
   'ShieldIcon',
 )
-export const BookIcon = createIcon(
-  ['M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2V5z', 'M4 19a2 2 0 012-2h13'],
-  'BookIcon',
+export const FileCheckIcon = createIcon(
+  ['M6 3h9l4 4v14H6z', 'M14 3v5h5', 'M9 14l2 2 4-4'],
+  'FileCheckIcon',
 )
 export const SchoolIcon = createIcon(
   ['M3 9l9-5 9 5-9 5-9-5z', 'M7 11.5V16c0 1.5 2.2 3 5 3s5-1.5 5-3v-4.5'],

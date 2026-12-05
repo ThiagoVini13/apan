@@ -1,12 +1,12 @@
 from collections.abc import Iterable
 from uuid import UUID
 
-from sqlalchemy import ScalarSelect, Select, String, Uuid, column, delete, func, or_, select, table
+from sqlalchemy import ScalarSelect, Select, String, Uuid, column, func, or_, select, table
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apan.core.context import AccessScope
 from apan.core.pagination import PageParams
-from apan.modules.classes.models import ClassSubjectTeacher, SchoolClass
+from apan.modules.classes.models import SchoolClass
 from apan.modules.classes.schemas import ClassFilters
 
 # Lightweight reference to the enrollments table (owned by the enrollments module)
@@ -72,12 +72,16 @@ async def list_page(
         statement = statement.where(SchoolClass.school_year_id == filters.school_year_id)
     if filters.shift is not None:
         statement = statement.where(SchoolClass.shift == filters.shift)
+    if filters.division is not None:
+        statement = statement.where(SchoolClass.division == filters.division)
+    if filters.teacher_id is not None:
+        statement = statement.where(SchoolClass.teacher_id == filters.teacher_id)
     if filters.is_active is not None:
         statement = statement.where(SchoolClass.is_active.is_(filters.is_active))
     if filters.q:
         pattern = f"%{filters.q.strip()}%"
         statement = statement.where(
-            or_(SchoolClass.name.ilike(pattern), SchoolClass.grade.ilike(pattern))
+            or_(SchoolClass.name.ilike(pattern), SchoolClass.modality.ilike(pattern))
         )
     total = (
         await session.execute(select(func.count()).select_from(statement.subquery()))
@@ -109,29 +113,8 @@ async def name_taken(
 
 
 async def class_ids_for_teacher(session: AsyncSession, teacher_id: UUID) -> frozenset[UUID]:
-    rows = await session.execute(
-        select(ClassSubjectTeacher.class_id).where(ClassSubjectTeacher.teacher_id == teacher_id)
-    )
+    rows = await session.execute(select(SchoolClass.id).where(SchoolClass.teacher_id == teacher_id))
     return frozenset(rows.scalars())
-
-
-async def list_assignments(session: AsyncSession, class_id: UUID) -> list[ClassSubjectTeacher]:
-    rows = await session.execute(
-        select(ClassSubjectTeacher).where(ClassSubjectTeacher.class_id == class_id)
-    )
-    return list(rows.scalars())
-
-
-async def replace_assignments(
-    session: AsyncSession, class_id: UUID, pairs: list[tuple[UUID, UUID]]
-) -> None:
-    await session.execute(
-        delete(ClassSubjectTeacher).where(ClassSubjectTeacher.class_id == class_id)
-    )
-    session.add_all(
-        ClassSubjectTeacher(class_id=class_id, subject_id=subject_id, teacher_id=teacher_id)
-        for subject_id, teacher_id in pairs
-    )
 
 
 async def active_in_year(
@@ -144,15 +127,6 @@ async def active_in_year(
         statement = statement.where(SchoolClass.id.in_(scope.class_ids))
     rows = await session.execute(statement.order_by(SchoolClass.name))
     return list(rows.scalars())
-
-
-async def assignments_for_classes(
-    session: AsyncSession, class_ids: Iterable[UUID], teacher_id: UUID | None
-) -> list[ClassSubjectTeacher]:
-    statement = select(ClassSubjectTeacher).where(ClassSubjectTeacher.class_id.in_(list(class_ids)))
-    if teacher_id is not None:
-        statement = statement.where(ClassSubjectTeacher.teacher_id == teacher_id)
-    return list((await session.execute(statement)).scalars())
 
 
 def add(session: AsyncSession, school_class: SchoolClass) -> None:

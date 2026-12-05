@@ -1,10 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
+import { useTeachers } from '@/features/users'
 import { useSchoolYears } from '@/shared/api/reference'
 import type { SchoolClass } from '@/shared/api/types'
 import { applyApiErrors } from '@/shared/lib/form'
-import { optionsFrom, shiftLabels } from '@/shared/lib/labels'
+import { divisionLabels, optionsFrom, shiftLabels } from '@/shared/lib/labels'
 import { Button } from '@/shared/ui/Button'
 import { Dialog } from '@/shared/ui/Dialog'
 import { Field, Input, RequiredFieldsNote, Select } from '@/shared/ui/Field'
@@ -21,6 +22,7 @@ type ClassFormDialogProps = {
 
 export function ClassFormDialog({ schoolClass, defaultYearId, onClose }: ClassFormDialogProps) {
   const years = useSchoolYears()
+  const teachers = useTeachers()
   const save = useSaveClass()
   const [summary, setSummary] = useState<string | null>(null)
   const {
@@ -35,7 +37,9 @@ export function ClassFormDialog({ schoolClass, defaultYearId, onClose }: ClassFo
       ? {
           schoolYearId: schoolClass.schoolYearId,
           name: schoolClass.name,
-          grade: schoolClass.grade,
+          modality: schoolClass.modality,
+          division: schoolClass.division,
+          teacherId: schoolClass.teacherId ?? '',
           shift: schoolClass.shift,
           room: schoolClass.room ?? '',
           capacity: schoolClass.capacity ? String(schoolClass.capacity) : '',
@@ -43,7 +47,9 @@ export function ClassFormDialog({ schoolClass, defaultYearId, onClose }: ClassFo
       : {
           schoolYearId: defaultYearId ?? '',
           name: '',
-          grade: '',
+          modality: '',
+          division: 'paralympic',
+          teacherId: '',
           shift: 'morning',
           room: '',
           capacity: '',
@@ -57,6 +63,7 @@ export function ClassFormDialog({ schoolClass, defaultYearId, onClose }: ClassFo
         id: schoolClass?.id,
         data: {
           ...data,
+          teacherId: data.teacherId || null,
           room: data.room || null,
           capacity: data.capacity ? Number(data.capacity) : null,
         },
@@ -71,7 +78,9 @@ export function ClassFormDialog({ schoolClass, defaultYearId, onClose }: ClassFo
             applyApiErrors(error, setError, [
               'schoolYearId',
               'name',
-              'grade',
+              'modality',
+              'division',
+              'teacherId',
               'shift',
               'room',
               'capacity',
@@ -111,11 +120,39 @@ export function ClassFormDialog({ schoolClass, defaultYearId, onClose }: ClassFo
             </Select>
           )}
         </Field>
-        <Field label="Nome" error={errors.name?.message} required>
-          {(props) => <Input {...props} placeholder="5º Ano A" {...register('name')} />}
+        <Field label="Nome" error={errors.name?.message} required className="sm:col-span-2">
+          {(props) => <Input {...props} placeholder="Goalball Paralímpico" {...register('name')} />}
         </Field>
-        <Field label="Série/etapa" error={errors.grade?.message} required>
-          {(props) => <Input {...props} placeholder="5" {...register('grade')} />}
+        <Field label="Modalidade" error={errors.modality?.message} required>
+          {(props) => <Input {...props} placeholder="Goalball" {...register('modality')} />}
+        </Field>
+        <Field label="Divisão" error={errors.division?.message} required>
+          {(props) => (
+            <Select {...props} {...register('division')}>
+              {optionsFrom(divisionLabels).map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        <Field
+          label="Professor(a)"
+          hint="Quem faz a chamada da turma. Pode ser definido depois."
+          error={errors.teacherId?.message}
+          className="sm:col-span-2"
+        >
+          {(props) => (
+            <Select {...props} disabled={teachers.isPending} {...register('teacherId')}>
+              <option value="">Sem professor(a)</option>
+              {teachers.data?.map((teacher) => (
+                <option key={teacher.id} value={teacher.id}>
+                  {teacher.fullName}
+                </option>
+              ))}
+            </Select>
+          )}
         </Field>
         <Field label="Turno" error={errors.shift?.message} required>
           {(props) => (

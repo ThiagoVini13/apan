@@ -94,18 +94,20 @@ export default function DashboardPage() {
               ) : (
                 <ul className="mt-3 flex flex-col gap-2">
                   {data.pendingRollCalls.map((item) => (
-                    <li key={`${item.classId}-${item.subjectId}`}>
+                    <li key={item.classId}>
                       <Link
-                        to={`/roll-call?classId=${item.classId}&subjectId=${item.subjectId}&date=${data.date}`}
+                        to={`/roll-call?classId=${item.classId}&date=${data.date}`}
                         className={cn(
                           'flex min-h-11 flex-wrap items-center justify-between gap-2 rounded-lg border border-line px-3 py-2 hover:bg-surface-muted',
                         )}
                       >
                         <span className="font-medium text-fg">
-                          {item.className} · {item.subjectName}
+                          {item.className} · {item.modality}
                         </span>
                         <span className="text-sm text-fg-muted">
-                          {user.role === 'admin' ? item.teacherName : 'Fazer chamada'}
+                          {user.role === 'admin'
+                            ? (item.teacherName ?? 'Sem professor(a)')
+                            : 'Fazer chamada'}
                         </span>
                       </Link>
                     </li>
