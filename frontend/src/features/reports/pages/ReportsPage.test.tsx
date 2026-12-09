@@ -26,9 +26,25 @@ describe('reports page', () => {
     const table = within(
       await screen.findByRole('region', { name: 'Tabela de frequência por aluno' }),
     )
+    expect(table.getByRole('columnheader', { name: 'Divisão' })).toBeInTheDocument()
     expect(table.getByRole('rowheader', { name: 'Bruno Martins' })).toBeInTheDocument()
+    expect(table.getByText('Paralímpica')).toBeInTheDocument()
+    expect(table.getByText('Olímpica')).toBeInTheDocument()
     expect(table.getByText(/abaixo do mínimo de 75%/)).toBeInTheDocument()
+    const classOption = screen.getByRole('option', { name: /Goalball A/ })
+    expect(classOption).toHaveTextContent('Goalball A · Manhã')
     await expectNoA11yViolations()
+  })
+
+  it('filters reports by student division', async () => {
+    const { user } = renderApp(PATH, { as: admin })
+    await screen.findByRole('region', { name: 'Tabela de frequência por aluno' })
+
+    await user.selectOptions(screen.getByLabelText('Divisão'), 'paralympic')
+
+    const table = within(screen.getByRole('region', { name: 'Tabela de frequência por aluno' }))
+    expect(await table.findByRole('rowheader', { name: 'Alice Souza' })).toBeInTheDocument()
+    expect(table.queryByRole('rowheader', { name: 'Bruno Martins' })).not.toBeInTheDocument()
   })
 
   it('filters to students below the minimum', async () => {

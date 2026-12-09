@@ -9,27 +9,29 @@ beforeAll(async () => {
 })
 
 describe('classes page', () => {
-  it('lists classes with modality, division and teacher', async () => {
+  it('lists classes with modality and teacher without division', async () => {
     renderApp('/admin/classes', { as: admin })
 
     const table = within(await screen.findByRole('region', { name: 'Lista de turmas' }))
     const row = within(table.getByRole('rowheader', { name: 'Goalball A' }).closest('tr')!)
     expect(row.getByText('Goalball')).toBeInTheDocument()
-    expect(row.getByText('Paralímpica')).toBeInTheDocument()
     expect(row.getByText('Ana Professora')).toBeInTheDocument()
-    expect(table.queryByRole('columnheader', { name: /Série|Disciplina/ })).not.toBeInTheDocument()
+    expect(
+      table.queryByRole('columnheader', { name: /Série|Disciplina|Divisão/ }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/^Divisão/)).not.toBeInTheDocument()
     await expectNoA11yViolations()
   })
 
-  it('creates a class for a modality, division and teacher', async () => {
+  it('creates a class for a modality and teacher', async () => {
     const { user } = renderApp('/admin/classes', { as: admin })
     await screen.findByRole('region', { name: 'Lista de turmas' })
 
     await user.click(screen.getByRole('button', { name: 'Nova turma' }))
     const dialog = within(await screen.findByRole('dialog', { name: 'Nova turma' }))
-    await user.type(dialog.getByLabelText(/^Nome/), 'Corrida Olímpica')
+    expect(dialog.queryByLabelText(/^Divisão/)).not.toBeInTheDocument()
+    await user.type(dialog.getByLabelText(/^Nome/), 'Corrida Tarde')
     await user.type(dialog.getByLabelText(/^Modalidade/), 'Corrida')
-    await user.selectOptions(dialog.getByLabelText(/^Divisão/), 'Olímpica')
     await user.selectOptions(
       await dialog.findByLabelText(/^Professor\(a\)/),
       await dialog.findByRole('option', { name: 'Ana Professora' }),
@@ -39,12 +41,12 @@ describe('classes page', () => {
     expect(await screen.findByText('Turma cadastrada.')).toBeInTheDocument()
     expect(db.savedClasses).toEqual([
       expect.objectContaining({
-        name: 'Corrida Olímpica',
+        name: 'Corrida Tarde',
         modality: 'Corrida',
-        division: 'olympic',
         teacherId: 'user-teacher',
       }),
     ])
+    expect(db.savedClasses[0]).not.toHaveProperty('division')
   })
 
   it('asks for the modality', async () => {

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { http } from '@/shared/lib/http'
 import { queryRoots } from './query-roots'
-import type { Division, Page, SchoolClass, SchoolYear } from './types'
+import type { Page, SchoolClass, SchoolYear } from './types'
 
 const REFERENCE_STALE_TIME = 10 * 60 * 1000
 const ALL = { pageSize: 100 }
@@ -12,7 +12,7 @@ export const referenceKeys = {
   schoolYears: () => [...referenceKeys.all, 'school-years'] as const,
 }
 
-export type ClassFilters = { schoolYearId?: string; isActive?: boolean; division?: Division }
+export type ClassFilters = { schoolYearId?: string; isActive?: boolean }
 
 export function useClassOptions(filters: ClassFilters = { isActive: true }) {
   return useQuery({

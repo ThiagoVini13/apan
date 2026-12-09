@@ -1310,22 +1310,6 @@
             }
           },
           {
-            "name": "division",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/Division"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Division"
-            }
-          },
-          {
             "name": "teacherId",
             "in": "query",
             "required": false,
@@ -1752,6 +1736,22 @@
                 }
               ],
               "title": "Classid"
+            }
+          },
+          {
+            "name": "division",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Division"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Division"
             }
           },
           {
@@ -2889,6 +2889,22 @@
               ],
               "title": "Studentid"
             }
+          },
+          {
+            "name": "division",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Division"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Division"
+            }
           }
         ],
         "responses": {
@@ -2980,6 +2996,22 @@
                 }
               ],
               "title": "Studentid"
+            }
+          },
+          {
+            "name": "division",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Division"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Division"
             }
           }
         ],
@@ -3073,6 +3105,22 @@
               ],
               "title": "Studentid"
             }
+          },
+          {
+            "name": "division",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Division"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Division"
+            }
           }
         ],
         "responses": {
@@ -3164,6 +3212,22 @@
                 }
               ],
               "title": "Studentid"
+            }
+          },
+          {
+            "name": "division",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Division"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Division"
             }
           }
         ],
@@ -3265,6 +3329,22 @@
                 }
               ],
               "title": "Studentid"
+            }
+          },
+          {
+            "name": "division",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Division"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Division"
             }
           }
         ],
@@ -5097,9 +5177,6 @@
             "minLength": 1,
             "title": "Modality"
           },
-          "division": {
-            "$ref": "#/components/schemas/Division"
-          },
           "teacherId": {
             "anyOf": [
               {
@@ -5147,7 +5224,6 @@
           "schoolYearId",
           "name",
           "modality",
-          "division",
           "shift"
         ],
         "title": "SchoolClassCreate"
@@ -5171,9 +5247,6 @@
           "modality": {
             "type": "string",
             "title": "Modality"
-          },
-          "division": {
-            "$ref": "#/components/schemas/Division"
           },
           "teacherId": {
             "anyOf": [
@@ -5239,7 +5312,6 @@
           "schoolYearId",
           "name",
           "modality",
-          "division",
           "teacherId",
           "teacherName",
           "shift",
@@ -5276,16 +5348,6 @@
               }
             ],
             "title": "Modality"
-          },
-          "division": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Division"
-              },
-              {
-                "type": "null"
-              }
-            ]
           },
           "teacherId": {
             "anyOf": [
@@ -5533,6 +5595,9 @@
             "format": "date",
             "title": "Birthdate"
           },
+          "division": {
+            "$ref": "#/components/schemas/Division"
+          },
           "classId": {
             "anyOf": [
               {
@@ -5570,7 +5635,8 @@
         "type": "object",
         "required": [
           "fullName",
-          "birthDate"
+          "birthDate",
+          "division"
         ],
         "title": "StudentCreate"
       },
@@ -5593,6 +5659,9 @@
             "type": "string",
             "format": "date",
             "title": "Birthdate"
+          },
+          "division": {
+            "$ref": "#/components/schemas/Division"
           },
           "archivedAt": {
             "anyOf": [
@@ -5644,6 +5713,7 @@
           "enrollmentNumber",
           "fullName",
           "birthDate",
+          "division",
           "archivedAt",
           "guardians"
         ],
@@ -5668,6 +5738,9 @@
             "type": "string",
             "format": "date",
             "title": "Birthdate"
+          },
+          "division": {
+            "$ref": "#/components/schemas/Division"
           },
           "archivedAt": {
             "anyOf": [
@@ -5712,6 +5785,7 @@
           "enrollmentNumber",
           "fullName",
           "birthDate",
+          "division",
           "archivedAt"
         ],
         "title": "StudentRead"
@@ -5730,6 +5804,9 @@
           "enrollmentNumber": {
             "type": "string",
             "title": "Enrollmentnumber"
+          },
+          "division": {
+            "$ref": "#/components/schemas/Division"
           },
           "classId": {
             "type": "string",
@@ -5777,6 +5854,7 @@
           "studentId",
           "fullName",
           "enrollmentNumber",
+          "division",
           "classId",
           "className",
           "present",
@@ -5815,6 +5893,16 @@
               }
             ],
             "title": "Birthdate"
+          },
+          "division": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Division"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,

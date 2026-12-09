@@ -5,16 +5,13 @@ export const ClassSchema = z.object({
   name: z
     .string()
     .trim()
-    .min(1, 'Informe o nome da turma, por exemplo Goalball Paralímpico.')
+    .min(1, 'Informe o nome da turma, por exemplo Goalball Manhã.')
     .max(50, 'Use no máximo 50 caracteres.'),
   modality: z
     .string()
     .trim()
     .min(1, 'Informe a modalidade, por exemplo goalball ou corrida.')
     .max(60, 'Use no máximo 60 caracteres.'),
-  division: z.enum(['olympic', 'paralympic'], {
-    message: 'Escolha se a turma é olímpica ou paralímpica.',
-  }),
   teacherId: z.string(),
   shift: z.enum(['morning', 'afternoon', 'evening'], { message: 'Escolha o turno.' }),
   room: z.string().trim().max(50, 'Use no máximo 50 caracteres.'),

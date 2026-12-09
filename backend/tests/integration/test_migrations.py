@@ -17,6 +17,10 @@ ARTS = "01930000-0000-7000-8000-000000000004"
 CLASS = "01930000-0000-7000-8000-000000000005"
 OLD_ROLL_CALL = "01930000-0000-7000-8000-000000000006"
 NEW_ROLL_CALL = "01930000-0000-7000-8000-000000000007"
+PARA_CLASS = "01930000-0000-7000-8000-000000000008"
+ACTIVE_STUDENT = "01930000-0000-7000-8000-000000000009"
+FORMER_STUDENT = "01930000-0000-7000-8000-00000000000a"
+NEW_STUDENT = "01930000-0000-7000-8000-00000000000b"
 
 
 @pytest.fixture
@@ -46,6 +50,10 @@ IDS = {
     "class": CLASS,
     "old": OLD_ROLL_CALL,
     "new": NEW_ROLL_CALL,
+    "para": PARA_CLASS,
+    "active": ACTIVE_STUDENT,
+    "former": FORMER_STUDENT,
+    "fresh": NEW_STUDENT,
 }
 
 LEGACY_ROWS = [
@@ -91,7 +99,7 @@ def test_classes_keep_teacher_and_one_roll_call_per_day(
     command.downgrade(alembic_config, "0004")
     _run(migrated_postgres_url, *LEGACY_ROWS)
     try:
-        command.upgrade(alembic_config, "head")
+        command.upgrade(alembic_config, "0005")
 
         classes = _run(
             migrated_postgres_url,
@@ -101,10 +109,72 @@ def test_classes_keep_teacher_and_one_roll_call_per_day(
         assert classes == [("Goalball", "olympic", TEACHER)]
         assert roll_calls == [(NEW_ROLL_CALL,)]
     finally:
+        command.upgrade(alembic_config, "head")
         _run(
             migrated_postgres_url,
             "DELETE FROM roll_calls",
             "DELETE FROM school_classes",
             "DELETE FROM school_years",
             "DELETE FROM users",
+        )
+
+
+# Classes still carry the division at 0005; students take it over at 0006.
+DIVISION_ROWS = [
+    """INSERT INTO school_years (id, name, starts_on, ends_on)
+       VALUES (:year, 'Div', '2026-02-01', '2026-12-15')""",
+    """INSERT INTO school_classes (id, school_year_id, name, modality, division, shift)
+       VALUES (:class, :year, 'Corrida', 'Corrida', 'olympic', 'morning'),
+              (:para, :year, 'Goalball', 'Goalball', 'paralympic', 'afternoon')""",
+    """INSERT INTO students (id, enrollment_number, full_name, birth_date)
+       VALUES (:active, 'D-1', 'Ativa', '2012-01-01'),
+              (:former, 'D-2', 'Encerrada', '2012-01-01'),
+              (:fresh, 'D-3', 'Sem matricula', '2012-01-01')""",
+    # The active enrollment wins over a more recent, ended one.
+    """INSERT INTO enrollments (id, student_id, class_id, school_year_id, status, starts_on)
+       VALUES (gen_random_uuid(), :active, :para, :year, 'active', '2026-02-01')""",
+    """INSERT INTO enrollments
+           (id, student_id, class_id, school_year_id, status, starts_on, ends_on)
+       VALUES
+           (gen_random_uuid(), :active, :class, :year, 'transferred', '2026-03-01', '2026-03-02'),
+           (gen_random_uuid(), :former, :class, :year, 'transferred', '2026-02-01', '2026-02-10'),
+           (gen_random_uuid(), :former, :para, :year, 'cancelled', '2026-03-01', '2026-04-01')""",
+]
+
+
+def test_students_take_the_division_of_their_class(
+    alembic_config: Config, migrated_postgres_url: str
+) -> None:
+    command.downgrade(alembic_config, "0005")
+    _run(migrated_postgres_url, *DIVISION_ROWS)
+    try:
+        command.upgrade(alembic_config, "0006")
+
+        students = _run(
+            migrated_postgres_url,
+            "SELECT enrollment_number, division FROM students ORDER BY enrollment_number",
+        )
+        class_columns = _run(
+            migrated_postgres_url,
+            """SELECT column_name FROM information_schema.columns
+               WHERE table_name = 'school_classes' AND column_name = 'division'""",
+        )
+        assert students == [("D-1", "paralympic"), ("D-2", "paralympic"), ("D-3", "olympic")]
+        assert class_columns == []
+
+        command.downgrade(alembic_config, "0005")
+        classes = _run(
+            migrated_postgres_url,
+            "SELECT name, division FROM school_classes ORDER BY name",
+        )
+        # Only the Goalball class keeps an active enrollment (a Paralympic student).
+        assert classes == [("Corrida", "olympic"), ("Goalball", "paralympic")]
+    finally:
+        command.upgrade(alembic_config, "head")
+        _run(
+            migrated_postgres_url,
+            "DELETE FROM enrollments",
+            "DELETE FROM students",
+            "DELETE FROM school_classes",
+            "DELETE FROM school_years",
         )

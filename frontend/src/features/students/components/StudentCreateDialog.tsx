@@ -4,7 +4,7 @@ import { Controller, useForm, useWatch } from 'react-hook-form'
 import { useClassOptions } from '@/shared/api/reference'
 import { todayIso } from '@/shared/lib/date'
 import { applyApiErrors } from '@/shared/lib/form'
-import { optionsFrom, relationshipLabels, shiftLabels } from '@/shared/lib/labels'
+import { divisionLabels, optionsFrom, relationshipLabels, shiftLabels } from '@/shared/lib/labels'
 import { phoneDigits } from '@/shared/lib/phone'
 import { useCurrentUser } from '@/shared/session/session'
 import { Button } from '@/shared/ui/Button'
@@ -18,6 +18,7 @@ import { isMinor, makeStudentCreateSchema, type StudentCreateForm } from '../sch
 
 type StudentCreateDialogProps = { defaultClassId?: string; onClose: () => void }
 
+const divisionOptions = optionsFrom(divisionLabels)
 const relationshipOptions = optionsFrom(relationshipLabels)
 
 export function StudentCreateDialog({ defaultClassId, onClose }: StudentCreateDialogProps) {
@@ -40,6 +41,7 @@ export function StudentCreateDialog({ defaultClassId, onClose }: StudentCreateDi
     defaultValues: {
       fullName: '',
       birthDate: '',
+      division: '',
       classId: defaultClassId ?? '',
       guardianName: '',
       guardianPhone: '',
@@ -51,12 +53,14 @@ export function StudentCreateDialog({ defaultClassId, onClose }: StudentCreateDi
 
   const onSubmit = handleSubmit(
     (data) => {
+      if (!data.division) return
       setSummary(null)
       const hasGuardian = !!data.guardianName
       create.mutate(
         {
           fullName: data.fullName,
           birthDate: data.birthDate,
+          division: data.division,
           classId: data.classId || null,
           guardians:
             hasGuardian && data.guardianRelationship
@@ -78,7 +82,9 @@ export function StudentCreateDialog({ defaultClassId, onClose }: StudentCreateDi
             onClose()
           },
           onError: (error) =>
-            setSummary(applyApiErrors(error, setError, ['fullName', 'birthDate', 'classId'])),
+            setSummary(
+              applyApiErrors(error, setError, ['fullName', 'birthDate', 'division', 'classId']),
+            ),
         },
       )
     },
@@ -106,11 +112,24 @@ export function StudentCreateDialog({ defaultClassId, onClose }: StudentCreateDi
               <Input {...props} type="date" max={todayIso()} {...register('birthDate')} />
             )}
           </Field>
+          <Field label="Divisão" error={errors.division?.message} required>
+            {(props) => (
+              <Select {...props} {...register('division')}>
+                <option value="">Escolha</option>
+                {divisionOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
           <Field
             label="Turma"
             error={errors.classId?.message}
             required={isTeacher}
             hint={isTeacher ? undefined : 'Opcional: deixe em branco para matricular depois.'}
+            className="sm:col-span-2"
           >
             {(props) => (
               <Select {...props} {...register('classId')}>

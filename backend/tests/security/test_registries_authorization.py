@@ -42,6 +42,7 @@ def _new_student(w: World, class_key: str) -> dict[str, Any]:
     return {
         "fullName": "Novo",
         "birthDate": "2016-01-01",
+        "division": "paralympic",
         "classId": getattr(w, class_key)["id"],
         "guardians": [DEFAULT_GUARDIAN],
     }
@@ -81,7 +82,6 @@ CASES: list[tuple[str, str, str, Any, tuple[int, int, int]]] = [
             "schoolYearId": "{year[id]}",
             "name": "N",
             "modality": "Judô",
-            "division": "olympic",
             "shift": "evening",
         },
         (401, 403, 201),

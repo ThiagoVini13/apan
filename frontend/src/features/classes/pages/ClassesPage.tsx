@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { useClassOptions, useCurrentSchoolYear, useSchoolYears } from '@/shared/api/reference'
-import type { Division, SchoolClass } from '@/shared/api/types'
+import type { SchoolClass } from '@/shared/api/types'
 import { useDocumentTitle } from '@/shared/hooks/useDocumentTitle'
 import { useSearchParamsState } from '@/shared/hooks/useSearchParamsState'
 import { cn } from '@/shared/lib/cn'
-import { divisionLabels, optionsFrom, shiftLabels } from '@/shared/lib/labels'
+import { shiftLabels } from '@/shared/lib/labels'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
 import { ConfirmDialog } from '@/shared/ui/Dialog'
@@ -17,11 +17,7 @@ import { notify } from '@/shared/ui/toast.store'
 import { useArchiveClass } from '../api/classes.queries'
 import { ClassFormDialog } from '../components/ClassFormDialog'
 
-const KEYS = ['yearId', 'division', 'archived'] as const
-
-function isDivision(value: string): value is Division {
-  return value in divisionLabels
-}
+const KEYS = ['yearId', 'archived'] as const
 
 export default function ClassesPage() {
   useDocumentTitle('Turmas')
@@ -30,10 +26,8 @@ export default function ClassesPage() {
   const currentYear = useCurrentSchoolYear()
   const yearId = params.yearId || currentYear.data?.id || ''
   const showArchived = params.archived === '1'
-  const division = isDivision(params.division) ? params.division : undefined
   const classes = useClassOptions({
     schoolYearId: yearId || undefined,
-    division,
     isActive: showArchived ? undefined : true,
   })
   const archive = useArchiveClass()
@@ -53,7 +47,7 @@ export default function ClassesPage() {
       />
 
       <Card aria-label="Filtros de turmas">
-        <div className="grid gap-4 sm:grid-cols-3 sm:items-end">
+        <div className="grid gap-4 sm:grid-cols-2 sm:items-end">
           <Field label="Ano letivo">
             {(props) => (
               <Select
@@ -65,22 +59,6 @@ export default function ClassesPage() {
                   <option key={year.id} value={year.id}>
                     {year.name}
                     {year.isCurrent ? ' (atual)' : ''}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </Field>
-          <Field label="Divisão">
-            {(props) => (
-              <Select
-                {...props}
-                value={division ?? ''}
-                onChange={(event) => setParams({ division: event.target.value || null })}
-              >
-                <option value="">Todas</option>
-                {optionsFrom(divisionLabels).map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
                   </option>
                 ))}
               </Select>
@@ -106,11 +84,7 @@ export default function ClassesPage() {
       )}
       {classes.isPending && <LoadingList label="Carregando turmas…" />}
       {classes.isError && <ErrorState error={classes.error} onRetry={() => classes.refetch()} />}
-      {classes.data?.length === 0 && (
-        <EmptyState
-          title={division ? 'Nenhuma turma nesta divisão' : 'Nenhuma turma neste ano letivo'}
-        />
-      )}
+      {classes.data?.length === 0 && <EmptyState title="Nenhuma turma neste ano letivo" />}
       {classes.data && classes.data.length > 0 && (
         <TableContainer label="Lista de turmas">
           <table className={tableClasses.table}>
@@ -121,9 +95,6 @@ export default function ClassesPage() {
                 </th>
                 <th scope="col" className={tableClasses.th}>
                   Modalidade
-                </th>
-                <th scope="col" className={tableClasses.th}>
-                  Divisão
                 </th>
                 <th scope="col" className={tableClasses.th}>
                   Professor(a)
@@ -155,11 +126,6 @@ export default function ClassesPage() {
                     )}
                   </th>
                   <td className={tableClasses.td}>{schoolClass.modality}</td>
-                  <td className={tableClasses.td}>
-                    <Badge tone={schoolClass.division === 'paralympic' ? 'info' : 'neutral'}>
-                      {divisionLabels[schoolClass.division]}
-                    </Badge>
-                  </td>
                   <td className={tableClasses.td}>
                     {schoolClass.teacherName ?? (
                       <span className="text-fg-muted">Sem professor(a)</span>

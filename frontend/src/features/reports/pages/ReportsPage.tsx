@@ -1,13 +1,13 @@
 import { useClassOptions, useCurrentSchoolYear } from '@/shared/api/reference'
-import type { ExportFormat } from '@/shared/api/types'
+import type { Division, ExportFormat } from '@/shared/api/types'
 import { useDocumentTitle } from '@/shared/hooks/useDocumentTitle'
 import { useSearchParamsState } from '@/shared/hooks/useSearchParamsState'
 import { cn } from '@/shared/lib/cn'
 import { MIN_ATTENDANCE_RATE } from '@/shared/lib/constants'
 import { isIsoDate, todayIso } from '@/shared/lib/date'
 import { formatDate, formatPercent } from '@/shared/lib/format'
-import { divisionLabels, shiftLabels } from '@/shared/lib/labels'
-import { AttendanceRateBadge } from '@/shared/ui/Badge'
+import { divisionLabels, optionsFrom, shiftLabels } from '@/shared/lib/labels'
+import { AttendanceRateBadge, Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
 import { Field, Input, Select } from '@/shared/ui/Field'
 import { FormErrorSummary } from '@/shared/ui/FormErrorSummary'
@@ -27,7 +27,11 @@ import { ClassChart } from '../components/ClassChart'
 import { defaultPeriod, periodShortcuts } from '../lib/periods'
 import type { ReportParams } from '../types'
 
-const KEYS = ['from', 'to', 'classId', 'risk'] as const
+const KEYS = ['from', 'to', 'classId', 'division', 'risk'] as const
+
+function isDivision(value: string): value is Division {
+  return value in divisionLabels
+}
 
 export default function ReportsPage() {
   useDocumentTitle('Relatórios')
@@ -43,9 +47,10 @@ export default function ReportsPage() {
   const to = isIsoDate(params.to) ? params.to : fallback.to
   const rangeError = to < from ? 'A data final deve ser igual ou posterior à data inicial.' : null
 
+  const division = isDivision(params.division) ? params.division : undefined
   const reportParams: ReportParams | null = rangeError
     ? null
-    : { from, to, classId: params.classId || undefined }
+    : { from, to, classId: params.classId || undefined, division }
 
   const summary = useReportSummary(reportParams)
   const students = useReportStudents(reportParams)
@@ -122,7 +127,23 @@ export default function ReportsPage() {
                 <option value="">Todas as turmas</option>
                 {classes.data?.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.name} · {divisionLabels[c.division]} · {shiftLabels[c.shift]}
+                    {c.name} · {shiftLabels[c.shift]}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          <Field label="Divisão">
+            {(props) => (
+              <Select
+                {...props}
+                value={division ?? ''}
+                onChange={(event) => setParams({ division: event.target.value || null })}
+              >
+                <option value="">Todas</option>
+                {optionsFrom(divisionLabels).map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
                   </option>
                 ))}
               </Select>
@@ -246,6 +267,9 @@ export default function ReportsPage() {
                       Matrícula
                     </th>
                     <th scope="col" className={tableClasses.th}>
+                      Divisão
+                    </th>
+                    <th scope="col" className={tableClasses.th}>
                       Turma
                     </th>
                     <th scope="col" className={tableClasses.th}>
@@ -273,6 +297,11 @@ export default function ReportsPage() {
                       </th>
                       <td className={cn(tableClasses.td, 'tabular-nums')}>
                         {row.enrollmentNumber}
+                      </td>
+                      <td className={tableClasses.td}>
+                        <Badge tone={row.division === 'paralympic' ? 'info' : 'neutral'}>
+                          {divisionLabels[row.division]}
+                        </Badge>
                       </td>
                       <td className={tableClasses.td}>{row.className}</td>
                       <td className={cn(tableClasses.td, 'tabular-nums')}>{row.present}</td>

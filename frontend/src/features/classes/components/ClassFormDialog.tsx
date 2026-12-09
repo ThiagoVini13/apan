@@ -5,7 +5,7 @@ import { useTeachers } from '@/features/users'
 import { useSchoolYears } from '@/shared/api/reference'
 import type { SchoolClass } from '@/shared/api/types'
 import { applyApiErrors } from '@/shared/lib/form'
-import { divisionLabels, optionsFrom, shiftLabels } from '@/shared/lib/labels'
+import { optionsFrom, shiftLabels } from '@/shared/lib/labels'
 import { Button } from '@/shared/ui/Button'
 import { Dialog } from '@/shared/ui/Dialog'
 import { Field, Input, RequiredFieldsNote, Select } from '@/shared/ui/Field'
@@ -38,7 +38,6 @@ export function ClassFormDialog({ schoolClass, defaultYearId, onClose }: ClassFo
           schoolYearId: schoolClass.schoolYearId,
           name: schoolClass.name,
           modality: schoolClass.modality,
-          division: schoolClass.division,
           teacherId: schoolClass.teacherId ?? '',
           shift: schoolClass.shift,
           room: schoolClass.room ?? '',
@@ -48,7 +47,6 @@ export function ClassFormDialog({ schoolClass, defaultYearId, onClose }: ClassFo
           schoolYearId: defaultYearId ?? '',
           name: '',
           modality: '',
-          division: 'paralympic',
           teacherId: '',
           shift: 'morning',
           room: '',
@@ -79,7 +77,6 @@ export function ClassFormDialog({ schoolClass, defaultYearId, onClose }: ClassFo
               'schoolYearId',
               'name',
               'modality',
-              'division',
               'teacherId',
               'shift',
               'room',
@@ -121,21 +118,15 @@ export function ClassFormDialog({ schoolClass, defaultYearId, onClose }: ClassFo
           )}
         </Field>
         <Field label="Nome" error={errors.name?.message} required className="sm:col-span-2">
-          {(props) => <Input {...props} placeholder="Goalball Paralímpico" {...register('name')} />}
+          {(props) => <Input {...props} placeholder="Goalball Manhã" {...register('name')} />}
         </Field>
-        <Field label="Modalidade" error={errors.modality?.message} required>
+        <Field
+          label="Modalidade"
+          error={errors.modality?.message}
+          required
+          className="sm:col-span-2"
+        >
           {(props) => <Input {...props} placeholder="Goalball" {...register('modality')} />}
-        </Field>
-        <Field label="Divisão" error={errors.division?.message} required>
-          {(props) => (
-            <Select {...props} {...register('division')}>
-              {optionsFrom(divisionLabels).map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </Select>
-          )}
         </Field>
         <Field
           label="Professor(a)"

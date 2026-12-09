@@ -59,14 +59,12 @@ class Seed:
         shift: str = "morning",
         capacity: int | None = None,
         modality: str = "Goalball",
-        division: str = "paralympic",
         teacher_id: UUID | str | None = None,
     ) -> Json:
         body: Json = {
             "schoolYearId": school_year_id,
             "name": name or f"Turma {self._next()}",
             "modality": modality,
-            "division": division,
             "shift": shift,
         }
         if capacity is not None:
@@ -88,6 +86,7 @@ class Seed:
         *,
         full_name: str | None = None,
         birth_date: str = "2016-03-14",
+        division: str = "paralympic",
         guardians: list[Json] | None = None,
         enrolled_on: str | None = None,
         headers: dict[str, str] | None = None,
@@ -95,6 +94,7 @@ class Seed:
         body: Json = {
             "fullName": full_name or f"Aluno {self._next()}",
             "birthDate": birth_date,
+            "division": division,
             "guardians": [DEFAULT_GUARDIAN] if guardians is None else guardians,
         }
         if class_id is not None:

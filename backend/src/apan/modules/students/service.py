@@ -15,6 +15,7 @@ from apan.modules.enrollments.schemas import EnrollmentCreate, EnrollmentRead
 from apan.modules.students import domain, policies, repository
 from apan.modules.students.models import Guardian, Student
 from apan.modules.students.schemas import (
+    Division,
     GuardianCreate,
     GuardianRead,
     GuardianUpdate,
@@ -38,6 +39,7 @@ def _read(student: Student, current: EnrollmentRead | None) -> StudentRead:
         enrollment_number=student.enrollment_number,
         full_name=student.full_name,
         birth_date=student.birth_date,
+        division=Division(student.division),
         archived_at=student.archived_at,
         current_class_id=current.class_id if current else None,
         current_enrollment_id=current.id if current else None,
@@ -103,6 +105,11 @@ async def find_many(session: AsyncSession, ids: list[UUID]) -> dict[UUID, Studen
     return {s.id: _read(s, None) for s in await repository.get_many(session, ids)}
 
 
+def ids_by_division_query(division: Division) -> Select[UUID]:
+    """Subquery of student ids in ``division`` for cross-module filtering."""
+    return repository.ids_by_division_query(division.value)
+
+
 # --------------------------------------------------------------------------- students
 
 
@@ -117,6 +124,7 @@ async def list_students(
         session,
         q=filters.q,
         allowed=allowed,
+        division=filters.division.value if filters.division is not None else None,
         include_archived=filters.include_archived and policies.can_see_archived(actor),
         page=page,
     )
@@ -189,6 +197,7 @@ async def create_student(
         enrollment_number=domain.enrollment_number(clock.local_today().year, sequence),
         full_name=data.full_name,
         birth_date=data.birth_date,
+        division=data.division.value,
     )
     repository.add(session, student)
     await session.flush()
@@ -230,6 +239,8 @@ async def update_student(
         student.birth_date = data.birth_date
     if data.full_name is not None:
         student.full_name = data.full_name
+    if data.division is not None:
+        student.division = data.division.value
     audit.record(
         session,
         "students.updated",

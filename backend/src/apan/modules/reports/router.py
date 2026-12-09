@@ -17,6 +17,7 @@ from apan.modules.reports.schemas import (
     ReportParams,
     StudentReportRow,
 )
+from apan.modules.students.schemas import Division
 
 router = APIRouter(
     prefix="/reports/attendance", tags=["reports"], dependencies=[Depends(get_actor)]
@@ -30,12 +31,14 @@ def _params(
     date_to: Annotated[date, Query(alias="to")],
     class_id: Annotated[UUID | None, Query(alias="classId")] = None,
     student_id: Annotated[UUID | None, Query(alias="studentId")] = None,
+    division: Division | None = None,
 ) -> ReportParams:
     return ReportParams(
         date_from=date_from,
         date_to=date_to,
         class_id=class_id,
         student_id=student_id,
+        division=division,
     )
 
 

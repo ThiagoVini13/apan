@@ -4,6 +4,7 @@ import { makeStudentCreateSchema } from './student.schema'
 const base = {
   fullName: 'Alice Souza',
   birthDate: '2016-03-14',
+  division: 'paralympic' as const,
   classId: 'class-5a',
   guardianName: 'Maria Souza',
   guardianPhone: '(92) 99123-4567',
@@ -59,5 +60,9 @@ describe('student create schema', () => {
 
   it('validates the guardian phone', () => {
     expect(errorPaths({ ...base, guardianPhone: '1234' })).toEqual(['guardianPhone'])
+  })
+
+  it('requires an explicit division choice', () => {
+    expect(errorPaths({ ...base, division: '' })).toEqual(['division'])
   })
 })

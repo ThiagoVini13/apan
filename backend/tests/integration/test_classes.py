@@ -8,7 +8,7 @@ from tests.factories.users import create_user
 CLASSES = "/api/v1/classes"
 
 
-async def test_admin_creates_class_with_modality_division_and_teacher(
+async def test_admin_creates_class_with_modality_and_teacher(
     api: AsyncClient, db_session: AsyncSession, seed: Seed
 ) -> None:
     year = await seed.year()
@@ -16,16 +16,15 @@ async def test_admin_creates_class_with_modality_division_and_teacher(
 
     created = await seed.school_class(
         year["id"],
-        name="Goalball Paralímpico",
+        name="Goalball Manhã",
         modality=" Goalball ",
-        division="paralympic",
         teacher_id=teacher.id,
     )
 
     assert created["modality"] == "Goalball"
-    assert created["division"] == "paralympic"
     assert created["teacherId"] == str(teacher.id)
     assert created["teacherName"] == "Prof. Ana"
+    assert "division" not in created
     assert "grade" not in created
 
 
@@ -42,7 +41,6 @@ async def test_class_teacher_must_be_an_active_teacher(
                 "schoolYearId": year["id"],
                 "name": "Corrida",
                 "modality": "Corrida",
-                "division": "olympic",
                 "teacherId": str(teacher_id),
                 "shift": "morning",
             },
@@ -55,22 +53,29 @@ async def test_class_teacher_must_be_an_active_teacher(
         ]
 
 
-async def test_division_must_be_olympic_or_paralympic(api: AsyncClient, seed: Seed) -> None:
+async def test_class_rejects_legacy_division_field(api: AsyncClient, seed: Seed) -> None:
     year = await seed.year()
+    school_class = await seed.school_class(year["id"], name="Judô", modality="Judô")
 
-    response = await api.post(
+    create_response = await api.post(
         CLASSES,
         json={
             "schoolYearId": year["id"],
-            "name": "Judô",
+            "name": "Judô B",
             "modality": "Judô",
-            "division": "regional",
+            "division": "olympic",
             "shift": "morning",
         },
         headers=seed.headers,
     )
+    update_response = await api.patch(
+        f"{CLASSES}/{school_class['id']}",
+        json={"division": "olympic"},
+        headers=seed.headers,
+    )
 
-    assert response.status_code == 422
+    assert create_response.status_code == 422
+    assert update_response.status_code == 422
 
 
 async def test_admin_changes_and_removes_the_teacher(
@@ -84,30 +89,28 @@ async def test_admin_changes_and_removes_the_teacher(
     changed = await seed.assign_teacher(school_class["id"], second.id)
     renamed = await api.patch(
         f"{CLASSES}/{school_class['id']}",
-        json={"modality": "Atletismo", "division": "olympic"},
+        json={"modality": "Atletismo"},
         headers=seed.headers,
     )
     removed = await seed.assign_teacher(school_class["id"], None)
 
     assert (changed["teacherId"], changed["teacherName"]) == (str(second.id), "Prof. Bia")
     assert renamed.json()["teacherId"] == str(second.id)
-    assert (renamed.json()["modality"], renamed.json()["division"]) == ("Atletismo", "olympic")
+    assert renamed.json()["modality"] == "Atletismo"
     assert (removed["teacherId"], removed["teacherName"]) == (None, None)
 
 
-async def test_classes_filter_by_division_teacher_and_modality(
+async def test_classes_filter_by_teacher_and_modality(
     api: AsyncClient, db_session: AsyncSession, seed: Seed
 ) -> None:
     year = await seed.year()
     teacher = await create_user(db_session, role=Role.TEACHER)
     await seed.school_class(year["id"], name="A", modality="Goalball", teacher_id=teacher.id)
-    await seed.school_class(year["id"], name="B", modality="Corrida", division="olympic")
+    await seed.school_class(year["id"], name="B", modality="Corrida")
 
-    paralympic = await api.get(CLASSES, params={"division": "paralympic"}, headers=seed.headers)
     by_teacher = await api.get(CLASSES, params={"teacherId": str(teacher.id)}, headers=seed.headers)
     by_modality = await api.get(CLASSES, params={"q": "corr"}, headers=seed.headers)
 
-    assert [c["name"] for c in paralympic.json()["items"]] == ["A"]
     assert [c["name"] for c in by_teacher.json()["items"]] == ["A"]
     assert [c["name"] for c in by_modality.json()["items"]] == ["B"]
 
@@ -123,7 +126,6 @@ async def test_class_names_are_unique_per_year_and_shift(api: AsyncClient, seed:
             "schoolYearId": year["id"],
             "name": "goalball a",
             "modality": "Goalball",
-            "division": "paralympic",
             "shift": "morning",
         },
         headers=seed.headers,
@@ -140,7 +142,6 @@ async def test_class_requires_existing_year(api: AsyncClient, seed: Seed) -> Non
             "schoolYearId": "00000000-0000-7000-8000-000000000000",
             "name": "X",
             "modality": "Goalball",
-            "division": "paralympic",
             "shift": "morning",
         },
         headers=seed.headers,

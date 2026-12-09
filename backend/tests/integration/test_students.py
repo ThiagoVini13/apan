@@ -20,9 +20,12 @@ async def _class_with_teacher(seed: Seed) -> tuple[dict[str, str], dict[str, str
 async def test_teacher_registers_student_into_own_class(api: AsyncClient, seed: Seed) -> None:
     school_class, teacher = await _class_with_teacher(seed)
 
-    student = await seed.student(school_class["id"], full_name="Alice Souza", headers=teacher)
+    student = await seed.student(
+        school_class["id"], full_name="Alice Souza", division="olympic", headers=teacher
+    )
 
     assert re.fullmatch(r"2026\d{5}", student["enrollmentNumber"])
+    assert student["division"] == "olympic"
     assert student["currentClassId"] == school_class["id"]
     assert student["guardians"][0]["phone"] == "92991234567"
     assert student["guardians"][0]["isPrimary"] is True
@@ -33,7 +36,12 @@ async def test_teacher_registers_student_into_own_class(api: AsyncClient, seed: 
 async def test_teacher_must_pick_one_of_own_classes(api: AsyncClient, seed: Seed) -> None:
     school_class, teacher = await _class_with_teacher(seed)
     other = await seed.school_class(school_class["schoolYearId"], name="Outra")
-    body = {"fullName": "Bruno", "birthDate": "2016-01-01", "guardians": [DEFAULT_GUARDIAN]}
+    body = {
+        "fullName": "Bruno",
+        "birthDate": "2016-01-01",
+        "division": "paralympic",
+        "guardians": [DEFAULT_GUARDIAN],
+    }
 
     without_class = await api.post(STUDENTS, json=body, headers=teacher)
     foreign_class = await api.post(STUDENTS, json={**body, "classId": other["id"]}, headers=teacher)
@@ -45,7 +53,12 @@ async def test_teacher_must_pick_one_of_own_classes(api: AsyncClient, seed: Seed
 
 async def test_student_validation_rules(api: AsyncClient, seed: Seed) -> None:
     async def create(**overrides: object) -> dict[str, object]:
-        body = {"fullName": "Carla", "birthDate": "2016-01-01", "guardians": [DEFAULT_GUARDIAN]}
+        body: dict[str, object] = {
+            "fullName": "Carla",
+            "birthDate": "2016-01-01",
+            "division": "paralympic",
+            "guardians": [DEFAULT_GUARDIAN],
+        }
         response = await api.post(STUDENTS, json={**body, **overrides}, headers=seed.headers)
         assert response.status_code == 422, response.text
         result: dict[str, object] = response.json()
@@ -54,16 +67,24 @@ async def test_student_validation_rules(api: AsyncClient, seed: Seed) -> None:
     minor_alone = await create(guardians=[])
     too_young = await create(birthDate="2025-01-01")
     future = await create(birthDate="2030-01-01")
+    bad_division = await create(division="regional")
     bad_phone = await create(guardians=[{**DEFAULT_GUARDIAN, "phone": "1234"}])
     two_primaries = await create(
         guardians=[{**DEFAULT_GUARDIAN, "isPrimary": True}, {**DEFAULT_GUARDIAN, "isPrimary": True}]
+    )
+    missing_division = await api.post(
+        STUDENTS,
+        json={"fullName": "Carla", "birthDate": "2016-01-01", "guardians": [DEFAULT_GUARDIAN]},
+        headers=seed.headers,
     )
 
     assert minor_alone["code"] == "guardian_required"
     assert too_young["code"] == "student_too_young"
     assert future["code"] == "date_in_future"
+    assert bad_division["fieldErrors"] == [{"field": "division", "code": "enum"}]
     assert bad_phone["fieldErrors"] == [{"field": "guardians.0.phone", "code": "invalid_phone"}]
     assert two_primaries["code"] == "multiple_primary_guardians"
+    assert missing_division.status_code == 422
 
 
 async def test_adult_student_needs_no_guardian(seed: Seed) -> None:
@@ -184,3 +205,37 @@ async def test_search_by_name_or_number(api: AsyncClient, seed: Seed) -> None:
 
     assert [s["fullName"] for s in by_name.json()["items"]] == ["Alice Souza"]
     assert [s["fullName"] for s in by_number.json()["items"]] == ["Alice Souza"]
+
+
+async def test_update_and_filter_students_by_division(api: AsyncClient, seed: Seed) -> None:
+    year = await seed.year()
+    mixed = await seed.school_class(year["id"], name="Corrida Mista")
+    other = await seed.school_class(year["id"], name="Natação")
+    ana = await seed.student(mixed["id"], full_name="Ana", division="olympic")
+    await seed.student(mixed["id"], full_name="Bruno", division="paralympic")
+    await seed.student(other["id"], full_name="Carla", division="olympic")
+
+    olympic_all = await api.get(STUDENTS, params={"division": "olympic"}, headers=seed.headers)
+    olympic_mixed = await api.get(
+        STUDENTS, params={"classId": mixed["id"], "division": "olympic"}, headers=seed.headers
+    )
+    paralympic_mixed = await api.get(
+        STUDENTS, params={"classId": mixed["id"], "division": "paralympic"}, headers=seed.headers
+    )
+    updated = await api.patch(
+        f"{STUDENTS}/{ana['id']}", json={"division": "paralympic"}, headers=seed.headers
+    )
+    invalid = await api.patch(
+        f"{STUDENTS}/{ana['id']}", json={"division": "regional"}, headers=seed.headers
+    )
+    after_update = await api.get(
+        STUDENTS, params={"classId": mixed["id"], "division": "paralympic"}, headers=seed.headers
+    )
+
+    assert [s["fullName"] for s in olympic_all.json()["items"]] == ["Ana", "Carla"]
+    assert [s["fullName"] for s in olympic_mixed.json()["items"]] == ["Ana"]
+    assert [s["fullName"] for s in paralympic_mixed.json()["items"]] == ["Bruno"]
+    assert updated.status_code == 200
+    assert updated.json()["division"] == "paralympic"
+    assert invalid.status_code == 422
+    assert [s["fullName"] for s in after_update.json()["items"]] == ["Ana", "Bruno"]

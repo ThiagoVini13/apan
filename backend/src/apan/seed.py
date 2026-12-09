@@ -12,7 +12,7 @@ from apan.core.context import Actor, ClientInfo, Role
 from apan.core.errors import ConflictError
 from apan.core.pagination import PageParams
 from apan.modules.classes import service as classes
-from apan.modules.classes.schemas import Division, SchoolClassCreate, Shift
+from apan.modules.classes.schemas import SchoolClassCreate, Shift
 from apan.modules.roll_calls import service as roll_calls
 from apan.modules.roll_calls.schemas import AttendanceIn, AttendanceStatus, RollCallUpsert
 from apan.modules.school_years import service as school_years
@@ -23,7 +23,7 @@ from apan.modules.school_years.schemas import (
     TermCreate,
 )
 from apan.modules.students import service as students
-from apan.modules.students.schemas import GuardianCreate, Relationship, StudentCreate
+from apan.modules.students.schemas import Division, GuardianCreate, Relationship, StudentCreate
 from apan.modules.users import service as users
 from apan.modules.users.schemas import UserFilters
 
@@ -32,27 +32,42 @@ TEACHER_EMAIL = "professora.demo@example.com"
 
 CLASSES = [
     (
-        "Goalball Paralímpico",
+        "Goalball Manhã",
         "Goalball",
-        Division.PARALYMPIC,
         Shift.MORNING,
-        ["Alice Souza", "Bruno Martins", "Carla Ferreira", "Daniel Oliveira", "Eduarda Lima"],
+        [
+            ("Alice Souza", Division.PARALYMPIC),
+            ("Bruno Martins", Division.PARALYMPIC),
+            ("Carla Ferreira", Division.PARALYMPIC),
+            ("Daniel Oliveira", Division.PARALYMPIC),
+            ("Eduarda Lima", Division.PARALYMPIC),
+        ],
         2012,
     ),
     (
-        "Corrida Olímpica",
+        "Corrida Tarde",
         "Corrida",
-        Division.OLYMPIC,
         Shift.AFTERNOON,
-        ["Felipe Costa", "Gabriela Nunes", "Henrique Alves", "Isabela Rocha", "João Pereira"],
+        [
+            ("Felipe Costa", Division.OLYMPIC),
+            ("Gabriela Nunes", Division.OLYMPIC),
+            ("Henrique Alves", Division.OLYMPIC),
+            ("Isabela Rocha", Division.PARALYMPIC),
+            ("João Pereira", Division.OLYMPIC),
+        ],
         2011,
     ),
     (
-        "Natação Paralímpica",
+        "Natação Manhã",
         "Natação",
-        Division.PARALYMPIC,
         Shift.MORNING,
-        ["Karen Ramos", "Lucas Barbosa", "Mariana Carvalho", "Nicolas Gomes", "Olivia Santos"],
+        [
+            ("Karen Ramos", Division.PARALYMPIC),
+            ("Lucas Barbosa", Division.OLYMPIC),
+            ("Mariana Carvalho", Division.PARALYMPIC),
+            ("Nicolas Gomes", Division.PARALYMPIC),
+            ("Olivia Santos", Division.OLYMPIC),
+        ],
         2010,
     ),
 ]
@@ -140,7 +155,7 @@ async def seed_demo(session: AsyncSession, teacher_password: str) -> SeedResult:
 
     count = 0
     lessons = 0
-    for index, (name, modality, division, shift, names, birth_year) in enumerate(CLASSES):
+    for index, (name, modality, shift, student_specs, birth_year) in enumerate(CLASSES):
         # The demo teacher teaches the first two classes; the third has no teacher yet.
         school_class = await classes.create_class(
             session,
@@ -149,7 +164,6 @@ async def seed_demo(session: AsyncSession, teacher_password: str) -> SeedResult:
                 school_year_id=year.id,
                 name=name,
                 modality=modality,
-                division=division,
                 teacher_id=teacher.id if index < 2 else None,
                 shift=shift,
                 room=f"Quadra {index + 1}",
@@ -158,7 +172,7 @@ async def seed_demo(session: AsyncSession, teacher_password: str) -> SeedResult:
             CLIENT,
         )
         roster: list[UUID] = []
-        for offset, full_name in enumerate(names):
+        for offset, (full_name, division) in enumerate(student_specs):
             surname = full_name.split()[-1]
             created = await students.create_student(
                 session,
@@ -166,6 +180,7 @@ async def seed_demo(session: AsyncSession, teacher_password: str) -> SeedResult:
                 StudentCreate(
                     full_name=full_name,
                     birth_date=date(birth_year, 1 + offset * 2, 10 + offset),
+                    division=division,
                     class_id=school_class.id,
                     enrolled_on=year.starts_on,
                     guardians=[
