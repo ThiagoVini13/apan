@@ -2,6 +2,7 @@
 
 import csv
 import io
+import xml.etree.ElementTree as ET
 import zipfile
 from dataclasses import dataclass
 from typing import Any
@@ -63,15 +64,18 @@ async def _take(
 async def _world(api: AsyncClient, seed: Seed) -> World:
     year = await seed.year()
     class_a = await seed.school_class(year["id"], name="Goalball A", modality="Goalball")
-    class_b = await seed.school_class(
-        year["id"], name="Corrida B", modality="Corrida", division="olympic"
-    )
+    class_b = await seed.school_class(year["id"], name="Corrida B", modality="Corrida")
     _, teacher_a = await seed.teacher_in_class(class_a["id"])
     await seed.teacher_in_class(class_b["id"])
     students = {}
-    for name, school_class in [("Ana", class_a), ("=1+1 Bia", class_a), ("Caio", class_b)]:
+    # Goalball A is a mixed class (Ana paralympic, Bia olympic); Corrida B has only Caio (olympic).
+    for name, school_class, division in [
+        ("Ana", class_a, "paralympic"),
+        ("=1+1 Bia", class_a, "olympic"),
+        ("Caio", class_b, "olympic"),
+    ]:
         students[name] = await seed.student(
-            school_class["id"], full_name=name, enrolled_on="2026-03-02"
+            school_class["id"], full_name=name, division=division, enrolled_on="2026-03-02"
         )
 
     # Ana: always present (5/5). Bia: absent 2 of 5 (60%).
@@ -104,8 +108,11 @@ async def test_report_by_student(api: AsyncClient, seed: Seed) -> None:
         0,
         100.0,
     )
+    assert rows["Ana"]["division"] == "paralympic"
     assert (rows["=1+1 Bia"]["attendanceRate"], rows["=1+1 Bia"]["atRisk"]) == (60.0, True)
+    assert rows["=1+1 Bia"]["division"] == "olympic"
     assert (rows["Caio"]["attendanceRate"], rows["Caio"]["atRisk"]) == (75.0, False)
+    assert rows["Caio"]["division"] == "olympic"
     caio = rows["Caio"]
     assert (caio["present"], caio["absent"], caio["excused"], caio["total"]) == (3, 1, 1, 4)
     assert rows["Caio"]["className"] == "Corrida B"
@@ -208,20 +215,61 @@ async def test_csv_export(api: AsyncClient, db_session: AsyncSession, seed: Seed
     )
     assert response.content.startswith("﻿".encode())
     rows = list(csv.reader(io.StringIO(response.content.decode("utf-8-sig")), delimiter=";"))
-    assert rows[0][:2] == ["Matrícula", "Aluno"]
+    assert rows[0] == [
+        "Matrícula",
+        "Aluno",
+        "Divisão",
+        "Turma",
+        "Presenças",
+        "Faltas",
+        "Faltas justificadas",
+        "Aulas computadas",
+        "Frequência (%)",
+        "Situação",
+    ]
     by_name = {r[1]: r for r in rows[1:]}
     # Formula injection is neutralized; decimals use a comma.
     assert "'=1+1 Bia" in by_name
-    assert rows[0][3:7] == ["Presenças", "Faltas", "Faltas justificadas", "Aulas computadas"]
-    assert by_name["'=1+1 Bia"][7:] == ["60,0", "Abaixo de 75%"]
-    assert by_name["Ana"][3:8] == ["5", "0", "0", "5", "100,0"]
-    assert by_name["Caio"][3:8] == ["3", "1", "1", "4", "75,0"]
+    assert by_name["'=1+1 Bia"][2] == "Olímpica"
+    assert by_name["'=1+1 Bia"][8:] == ["60,0", "Abaixo de 75%"]
+    assert by_name["Ana"][2:9] == ["Paralímpica", "Goalball A", "5", "0", "0", "5", "100,0"]
+    assert by_name["Caio"][2:9] == ["Olímpica", "Corrida B", "3", "1", "1", "4", "75,0"]
 
     exported = await db_session.scalar(
         select(AuditLog).where(AuditLog.action == "reports.exported")
     )
     assert exported is not None
     assert exported.details["format"] == "csv"
+    assert exported.details["division"] is None
+
+
+def _xlsx_sheets(content: bytes) -> dict[str, list[list[str]]]:
+    """Reads every worksheet of an xlsxwriter workbook into rows of display values."""
+    ns = {"x": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+    with zipfile.ZipFile(io.BytesIO(content)) as zf:
+        shared: list[str] = []
+        if "xl/sharedStrings.xml" in zf.namelist():
+            root = ET.fromstring(zf.read("xl/sharedStrings.xml"))  # noqa: S314
+            shared = ["".join(t.text or "" for t in si.findall(".//x:t", ns)) for si in root]
+        wb = ET.fromstring(zf.read("xl/workbook.xml"))  # noqa: S314
+        sheets: dict[str, list[list[str]]] = {}
+        for index, sheet_el in enumerate(wb.findall(".//x:sheets/x:sheet", ns), start=1):
+            name = sheet_el.attrib["name"]
+            sheet_root = ET.fromstring(zf.read(f"xl/worksheets/sheet{index}.xml"))  # noqa: S314
+            rows: list[list[str]] = []
+            for row_el in sheet_root.findall(".//x:sheetData/x:row", ns):
+                values: list[str] = []
+                for cell in row_el.findall("x:c", ns):
+                    val = cell.find("x:v", ns)
+                    if val is None or val.text is None:
+                        values.append("")
+                    elif cell.attrib.get("t") == "s":
+                        values.append(shared[int(val.text)])
+                    else:
+                        values.append(val.text)
+                rows.append(values)
+            sheets[name] = rows
+    return sheets
 
 
 async def test_xlsx_export(api: AsyncClient, seed: Seed) -> None:
@@ -231,12 +279,104 @@ async def test_xlsx_export(api: AsyncClient, seed: Seed) -> None:
 
     assert response.status_code == 200
     assert "spreadsheetml" in response.headers["content-type"]
-    with zipfile.ZipFile(io.BytesIO(response.content)) as workbook:
-        index = workbook.read("xl/workbook.xml").decode()
-        strings = workbook.read("xl/sharedStrings.xml").decode()
-    for sheet in ("Resumo", "Por aluno", "Por turma", "Aulas", "Registros"):
-        assert f'name="{sheet}"' in index
-    assert "Aula 1" in strings  # teacher notes travel with the lessons
-    assert "=1+1 Bia" in strings  # stored as text, never as a formula
-    assert TRIP in strings
-    assert "Falta justificada" in strings
+    sheets = _xlsx_sheets(response.content)
+    assert list(sheets) == ["Resumo", "Por aluno", "Por turma", "Aulas", "Registros"]
+    assert sheets["Por aluno"][0][:4] == ["Matrícula", "Aluno", "Divisão", "Turma"]
+    assert sheets["Registros"][0] == [
+        "Data",
+        "Turma",
+        "Matrícula",
+        "Aluno",
+        "Divisão",
+        "Situação",
+        "Justificativa",
+    ]
+    by_student = {row[1]: row for row in sheets["Por aluno"][1:]}
+    assert by_student["Ana"][2] == "Paralímpica"
+    assert by_student["=1+1 Bia"][2] == "Olímpica"  # stored as text, never as a formula
+    assert by_student["Caio"][2] == "Olímpica"
+    assert any("Aula 1" in row for row in sheets["Aulas"][1:])
+    assert any(TRIP in row and "Falta justificada" in row for row in sheets["Registros"][1:])
+
+
+async def test_reports_filter_mixed_class_by_division(
+    api: AsyncClient, db_session: AsyncSession, seed: Seed
+) -> None:
+    await _world(api, seed)
+
+    para_params = {**PERIOD, "division": "paralympic"}
+    olympic_params = {**PERIOD, "division": "olympic"}
+
+    para_summary = (
+        await api.get(f"{REPORTS}/summary", params=para_params, headers=seed.headers)
+    ).json()
+    para_students = (
+        await api.get(f"{REPORTS}/students", params=para_params, headers=seed.headers)
+    ).json()
+    para_by_class = (
+        await api.get(f"{REPORTS}/by-class", params=para_params, headers=seed.headers)
+    ).json()
+    para_low = (
+        await api.get(f"{REPORTS}/low-attendance", params=para_params, headers=seed.headers)
+    ).json()
+
+    olympic_summary = (
+        await api.get(f"{REPORTS}/summary", params=olympic_params, headers=seed.headers)
+    ).json()
+    olympic_by_class = (
+        await api.get(f"{REPORTS}/by-class", params=olympic_params, headers=seed.headers)
+    ).json()
+    olympic_low = (
+        await api.get(f"{REPORTS}/low-attendance", params=olympic_params, headers=seed.headers)
+    ).json()
+
+    # Paralympic slice: only Ana from the mixed Goalball A class.
+    assert (para_summary["lessons"], para_summary["students"]) == (5, 1)
+    assert (para_summary["present"], para_summary["absent"], para_summary["excused"]) == (5, 0, 0)
+    assert (para_summary["attendanceRate"], para_summary["atRiskStudents"]) == (100.0, 0)
+    assert [(r["fullName"], r["division"]) for r in para_students["items"]] == [
+        ("Ana", "paralympic")
+    ]
+    assert [
+        (c["className"], c["lessons"], c["students"], c["present"], c["absent"])
+        for c in para_by_class["items"]
+    ] == [("Goalball A", 5, 1, 5, 0)]
+    assert para_low["items"] == []
+
+    # Olympic slice: Bia (Goalball A) and Caio (Corrida B).
+    assert (olympic_summary["lessons"], olympic_summary["students"]) == (10, 2)
+    assert (olympic_summary["present"], olympic_summary["absent"], olympic_summary["excused"]) == (
+        6,
+        3,
+        1,
+    )
+    assert [
+        (c["className"], c["lessons"], c["students"], c["present"], c["absent"])
+        for c in olympic_by_class["items"]
+    ] == [("Corrida B", 5, 1, 3, 1), ("Goalball A", 5, 1, 3, 2)]
+    assert [r["fullName"] for r in olympic_low["items"]] == ["=1+1 Bia"]
+
+    # Export filtered by paralympic: every sheet stays consistent with Ana's marks only.
+    xlsx_resp = await api.get(f"{REPORTS}/export", params=para_params, headers=seed.headers)
+    assert xlsx_resp.status_code == 200
+    sheets = _xlsx_sheets(xlsx_resp.content)
+    summary_map = {row[0]: row[1] for row in sheets["Resumo"]}
+    assert summary_map["Divisão"] == "Paralímpica"
+    assert summary_map["Alunos"] == "1"
+    assert summary_map["Presenças"] == "5"
+    assert summary_map["Faltas"] == "0"
+    assert [row[1] for row in sheets["Por aluno"][1:]] == ["Ana"]
+    assert [(row[0], row[2], row[3], row[4]) for row in sheets["Por turma"][1:]] == [
+        ("Goalball A", "1", "5", "0")
+    ]
+    # Mixed-class lessons count only the paralympic student (1 present, 0 absent each day).
+    assert len(sheets["Aulas"]) == 6
+    assert all(row[4:7] == ["1", "0", "0"] for row in sheets["Aulas"][1:])
+    assert len(sheets["Registros"]) == 6
+    assert all(row[3:5] == ["Ana", "Paralímpica"] for row in sheets["Registros"][1:])
+
+    exported = await db_session.scalar(
+        select(AuditLog).where(AuditLog.action == "reports.exported")
+    )
+    assert exported is not None
+    assert exported.details["division"] == "paralympic"

@@ -72,8 +72,6 @@ async def list_page(
         statement = statement.where(SchoolClass.school_year_id == filters.school_year_id)
     if filters.shift is not None:
         statement = statement.where(SchoolClass.shift == filters.shift)
-    if filters.division is not None:
-        statement = statement.where(SchoolClass.division == filters.division)
     if filters.teacher_id is not None:
         statement = statement.where(SchoolClass.teacher_id == filters.teacher_id)
     if filters.is_active is not None:

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import date
 from uuid import UUID
 
+from sqlalchemy import Select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apan.core import clock
@@ -273,14 +274,26 @@ async def list_roll_calls(
 # Callers (reports, dashboard) are responsible for scoping ``query.class_ids``.
 
 
-async def totals_by_student(session: AsyncSession, query: AttendanceQuery) -> list[StudentTotals]:
+async def totals_by_student(
+    session: AsyncSession,
+    query: AttendanceQuery,
+    *,
+    student_ids: Select[UUID] | None = None,
+) -> list[StudentTotals]:
     return [
         StudentTotals(student_id=s, class_id=c, present=p, absent=a, excused=e)
-        for s, c, p, a, e in await repository.totals_by_student(session, query)
+        for s, c, p, a, e in await repository.totals_by_student(
+            session, query, student_ids=student_ids
+        )
     ]
 
 
-async def lessons(session: AsyncSession, query: AttendanceQuery) -> list[LessonRow]:
+async def lessons(
+    session: AsyncSession,
+    query: AttendanceQuery,
+    *,
+    student_ids: Select[UUID] | None = None,
+) -> list[LessonRow]:
     return [
         LessonRow(
             roll_call_id=row[0],
@@ -292,11 +305,16 @@ async def lessons(session: AsyncSession, query: AttendanceQuery) -> list[LessonR
             absent=int(row[6]),
             excused=int(row[7]),
         )
-        for row in await repository.lessons(session, query)
+        for row in await repository.lessons(session, query, student_ids=student_ids)
     ]
 
 
-async def records(session: AsyncSession, query: AttendanceQuery) -> list[RecordRow]:
+async def records(
+    session: AsyncSession,
+    query: AttendanceQuery,
+    *,
+    student_ids: Select[UUID] | None = None,
+) -> list[RecordRow]:
     return [
         RecordRow(
             lesson_date=row[0],
@@ -305,7 +323,7 @@ async def records(session: AsyncSession, query: AttendanceQuery) -> list[RecordR
             status=AttendanceStatus(row[3]),
             justification=row[4],
         )
-        for row in await repository.records(session, query)
+        for row in await repository.records(session, query, student_ids=student_ids)
     ]
 
 

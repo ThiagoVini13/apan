@@ -10,7 +10,6 @@ from apan.modules.auth.dependencies import AdminActor, CurrentActor, get_actor
 from apan.modules.classes import service
 from apan.modules.classes.schemas import (
     ClassFilters,
-    Division,
     SchoolClassCreate,
     SchoolClassRead,
     SchoolClassUpdate,
@@ -25,7 +24,6 @@ router = APIRouter(prefix="/classes", tags=["classes"], dependencies=[Depends(ge
 def _filters(
     school_year_id: Annotated[UUID | None, Query(alias="schoolYearId")] = None,
     shift: Shift | None = None,
-    division: Division | None = None,
     teacher_id: Annotated[UUID | None, Query(alias="teacherId")] = None,
     is_active: Annotated[bool | None, Query(alias="isActive")] = None,
     q: Annotated[str | None, Query(max_length=100)] = None,
@@ -33,7 +31,6 @@ def _filters(
     return ClassFilters(
         school_year_id=school_year_id,
         shift=shift,
-        division=division,
         teacher_id=teacher_id,
         is_active=is_active,
         q=q,

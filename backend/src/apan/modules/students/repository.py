@@ -26,17 +26,24 @@ async def is_within(session: AsyncSession, student_id: UUID, allowed: Select[UUI
     return (await session.execute(statement)).first() is not None
 
 
+def ids_by_division_query(division: str) -> Select[UUID]:
+    return select(Student.id).where(Student.division == division)
+
+
 async def list_page(
     session: AsyncSession,
     *,
     q: str | None,
     allowed: Select[UUID] | None,
+    division: str | None = None,
     include_archived: bool,
     page: PageParams,
 ) -> tuple[list[Student], int]:
     statement = select(Student)
     if allowed is not None:
         statement = statement.where(Student.id.in_(allowed))
+    if division is not None:
+        statement = statement.where(Student.division == division)
     if not include_archived:
         statement = statement.where(Student.archived_at.is_(None))
     if q:

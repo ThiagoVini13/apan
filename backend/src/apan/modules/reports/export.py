@@ -11,8 +11,10 @@ import xlsxwriter
 from apan.core.constants import MIN_ATTENDANCE_RATE
 from apan.modules.reports.domain import format_rate, safe_cell
 from apan.modules.reports.schemas import AttendanceSummary, ClassReportRow, StudentReportRow
+from apan.modules.students.schemas import Division
 
 STATUS_LABELS = {"present": "Presente", "absent": "Ausente", "excused": "Falta justificada"}
+DIVISION_LABELS = {Division.OLYMPIC: "Olímpica", Division.PARALYMPIC: "Paralímpica"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -33,6 +35,7 @@ class RecordLine:
     class_name: str
     enrollment_number: str
     student_name: str
+    division: Division
     status: str
     justification: str
 
@@ -50,6 +53,7 @@ class ReportData:
 STUDENT_HEADERS = [
     "Matrícula",
     "Aluno",
+    "Divisão",
     "Turma",
     "Presenças",
     "Faltas",
@@ -75,6 +79,7 @@ def to_csv(data: ReportData) -> bytes:
             [
                 safe_cell(row.enrollment_number),
                 safe_cell(row.full_name),
+                DIVISION_LABELS[row.division],
                 safe_cell(row.class_name),
                 row.present,
                 row.absent,
@@ -131,18 +136,19 @@ def to_xlsx(data: ReportData) -> bytes:
             summary.write_string(line_no, 1, str(value))
 
     # Per student
-    sheet = table("Por aluno", STUDENT_HEADERS, [12, 36, 18, 11, 9, 19, 17, 15, 18])
+    sheet = table("Por aluno", STUDENT_HEADERS, [12, 36, 14, 18, 11, 9, 19, 17, 15, 18])
     for r, student in enumerate(data.students, start=1):
         sheet.write_string(r, 0, student.enrollment_number)
         sheet.write_string(r, 1, student.full_name)
-        sheet.write_string(r, 2, student.class_name)
-        sheet.write_number(r, 3, student.present)
-        sheet.write_number(r, 4, student.absent)
-        sheet.write_number(r, 5, student.excused)
-        sheet.write_number(r, 6, student.total)
+        sheet.write_string(r, 2, DIVISION_LABELS[student.division])
+        sheet.write_string(r, 3, student.class_name)
+        sheet.write_number(r, 4, student.present)
+        sheet.write_number(r, 5, student.absent)
+        sheet.write_number(r, 6, student.excused)
+        sheet.write_number(r, 7, student.total)
         if student.attendance_rate is not None:
-            sheet.write_number(r, 7, student.attendance_rate, percent)
-        sheet.write_string(r, 8, _situation(student), risk if student.at_risk else None)
+            sheet.write_number(r, 8, student.attendance_rate, percent)
+        sheet.write_string(r, 9, _situation(student), risk if student.at_risk else None)
     if data.students:
         sheet.autofilter(0, 0, len(data.students), len(STUDENT_HEADERS) - 1)
 
@@ -200,16 +206,17 @@ def to_xlsx(data: ReportData) -> bytes:
     # Every mark
     sheet = table(
         "Registros",
-        ["Data", "Turma", "Matrícula", "Aluno", "Situação", "Justificativa"],
-        [12, 18, 12, 36, 18, 50],
+        ["Data", "Turma", "Matrícula", "Aluno", "Divisão", "Situação", "Justificativa"],
+        [12, 18, 12, 36, 14, 18, 50],
     )
     for r, record in enumerate(data.records, start=1):
         sheet.write_datetime(r, 0, record.lesson_date, date_format)
         sheet.write_string(r, 1, record.class_name)
         sheet.write_string(r, 2, record.enrollment_number)
         sheet.write_string(r, 3, record.student_name)
-        sheet.write_string(r, 4, STATUS_LABELS.get(record.status, record.status))
-        sheet.write_string(r, 5, record.justification)
+        sheet.write_string(r, 4, DIVISION_LABELS[record.division])
+        sheet.write_string(r, 5, STATUS_LABELS.get(record.status, record.status))
+        sheet.write_string(r, 6, record.justification)
 
     workbook.close()
     return buffer.getvalue()

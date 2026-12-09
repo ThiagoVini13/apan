@@ -1,13 +1,13 @@
 import { useState, type FormEvent } from 'react'
 import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useClassOptions, useCurrentSchoolYear } from '@/shared/api/reference'
-import type { Student } from '@/shared/api/types'
+import type { Division, Student } from '@/shared/api/types'
 import { useDocumentTitle } from '@/shared/hooks/useDocumentTitle'
 import { useSearchParamsState } from '@/shared/hooks/useSearchParamsState'
 import { cn } from '@/shared/lib/cn'
 import { calculateAge, todayIso } from '@/shared/lib/date'
 import { formatDate } from '@/shared/lib/format'
-import { shiftLabels } from '@/shared/lib/labels'
+import { divisionLabels, optionsFrom, shiftLabels } from '@/shared/lib/labels'
 import { useCurrentUser } from '@/shared/session/session'
 import { AttendanceRateBadge, Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
@@ -22,7 +22,11 @@ import { useStudentRates, useStudents } from '../api/students.queries'
 import { StudentCreateDialog } from '../components/StudentCreateDialog'
 import { StudentEditDialog } from '../components/StudentEditDialog'
 
-const KEYS = ['q', 'classId', 'archived', 'page'] as const
+const KEYS = ['q', 'classId', 'division', 'archived', 'page'] as const
+
+function isDivision(value: string): value is Division {
+  return value in divisionLabels
+}
 
 function useCloseToList() {
   const navigate = useNavigate()
@@ -52,9 +56,11 @@ export default function StudentsPage() {
 
   const classes = useClassOptions()
   const year = useCurrentSchoolYear()
+  const division = isDivision(params.division) ? params.division : undefined
   const filters = {
     q: params.q || undefined,
     classId: params.classId || undefined,
+    division,
     includeArchived: params.archived === '1' || undefined,
     page,
   }
@@ -94,7 +100,7 @@ export default function StudentsPage() {
       <Card aria-label="Filtros de alunos">
         <form
           onSubmit={handleSearch}
-          className="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+          className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto] sm:items-end"
         >
           <Field label="Buscar por nome ou matrícula">
             {(props) => (
@@ -122,12 +128,28 @@ export default function StudentsPage() {
               </Select>
             )}
           </Field>
+          <Field label="Divisão">
+            {(props) => (
+              <Select
+                {...props}
+                value={division ?? ''}
+                onChange={(event) => setParams({ division: event.target.value || null })}
+              >
+                <option value="">Todas</option>
+                {optionsFrom(divisionLabels).map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
           <Button type="submit" variant="secondary">
             <SearchIcon className="size-4" />
             Buscar
           </Button>
           {user.role === 'admin' && (
-            <label className="flex min-h-11 items-center gap-2 text-sm text-fg sm:col-span-3">
+            <label className="flex min-h-11 items-center gap-2 text-sm text-fg sm:col-span-2 lg:col-span-4">
               <input
                 type="checkbox"
                 className="size-5 accent-primary"
@@ -150,8 +172,8 @@ export default function StudentsPage() {
         <EmptyState
           title="Nenhum aluno encontrado"
           description={
-            params.q || params.classId
-              ? 'Tente mudar a busca ou a turma.'
+            params.q || params.classId || division
+              ? 'Tente mudar a busca, a turma ou a divisão.'
               : 'Cadastre o primeiro aluno.'
           }
         />
@@ -169,6 +191,9 @@ export default function StudentsPage() {
                     </th>
                     <th scope="col" className={tableClasses.th}>
                       Matrícula
+                    </th>
+                    <th scope="col" className={tableClasses.th}>
+                      Divisão
                     </th>
                     <th scope="col" className={tableClasses.th}>
                       Turma
@@ -203,6 +228,11 @@ export default function StudentsPage() {
                         {student.enrollmentNumber}
                       </td>
                       <td className={tableClasses.td}>
+                        <Badge tone={student.division === 'paralympic' ? 'info' : 'neutral'}>
+                          {divisionLabels[student.division]}
+                        </Badge>
+                      </td>
+                      <td className={tableClasses.td}>
                         {student.currentClassId
                           ? (classNames.get(student.currentClassId) ?? '—')
                           : 'Sem turma'}
@@ -235,7 +265,12 @@ export default function StudentsPage() {
               <li key={student.id} className="rounded-xl border border-line bg-surface p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="font-semibold text-fg">{student.fullName}</p>
+                    <p className="flex flex-wrap items-center gap-2 font-semibold text-fg">
+                      <span>{student.fullName}</span>
+                      <Badge tone={student.division === 'paralympic' ? 'info' : 'neutral'}>
+                        {divisionLabels[student.division]}
+                      </Badge>
+                    </p>
                     <p className="text-sm text-fg-muted tabular-nums">
                       Matrícula {student.enrollmentNumber} ·{' '}
                       {student.currentClassId

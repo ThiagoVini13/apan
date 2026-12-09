@@ -118,53 +118,71 @@ def _filtered[*Ts](statement: Select[*Ts], query: AttendanceQuery) -> Select[*Ts
     return statement
 
 
-def _with_student[*Ts](statement: Select[*Ts], query: AttendanceQuery) -> Select[*Ts]:
+def _with_student[*Ts](
+    statement: Select[*Ts],
+    query: AttendanceQuery,
+    student_ids: Select[UUID] | None = None,
+) -> Select[*Ts]:
     if query.student_id is not None:
         statement = statement.where(AttendanceRecord.student_id == query.student_id)
+    if student_ids is not None:
+        statement = statement.where(AttendanceRecord.student_id.in_(student_ids))
     return statement
 
 
 async def totals_by_student(
-    session: AsyncSession, query: AttendanceQuery
+    session: AsyncSession,
+    query: AttendanceQuery,
+    *,
+    student_ids: Select[UUID] | None = None,
 ) -> list[tuple[UUID, UUID, int, int, int]]:
     statement = select(
         AttendanceRecord.student_id, RollCall.class_id, _PRESENT, _ABSENT, _EXCUSED
     ).join(RollCall, RollCall.id == AttendanceRecord.roll_call_id)
-    statement = _with_student(_filtered(statement, query), query).group_by(
+    statement = _with_student(_filtered(statement, query), query, student_ids).group_by(
         AttendanceRecord.student_id, RollCall.class_id
     )
     return [(r[0], r[1], int(r[2]), int(r[3]), int(r[4])) for r in await session.execute(statement)]
 
 
-async def lessons(session: AsyncSession, query: AttendanceQuery) -> list[tuple[Any, ...]]:
-    statement = (
-        select(
-            RollCall.id,
-            RollCall.class_id,
-            RollCall.lesson_date,
-            RollCall.taken_by_id,
-            RollCall.notes,
-            _PRESENT,
-            _ABSENT,
-            _EXCUSED,
+async def lessons(
+    session: AsyncSession,
+    query: AttendanceQuery,
+    *,
+    student_ids: Select[UUID] | None = None,
+) -> list[tuple[Any, ...]]:
+    has_student_filter = query.student_id is not None or student_ids is not None
+    statement = select(
+        RollCall.id,
+        RollCall.class_id,
+        RollCall.lesson_date,
+        RollCall.taken_by_id,
+        RollCall.notes,
+        _PRESENT,
+        _ABSENT,
+        _EXCUSED,
+    )
+    if has_student_filter:
+        statement = statement.join(AttendanceRecord, AttendanceRecord.roll_call_id == RollCall.id)
+        statement = _with_student(statement, query, student_ids)
+    else:
+        statement = statement.outerjoin(
+            AttendanceRecord, AttendanceRecord.roll_call_id == RollCall.id
         )
-        .outerjoin(AttendanceRecord, AttendanceRecord.roll_call_id == RollCall.id)
+    statement = (
+        _filtered(statement, query)
         .group_by(RollCall.id)
         .order_by(RollCall.lesson_date, RollCall.class_id)
     )
-    statement = _filtered(statement, query)
-    if query.student_id is not None:
-        statement = statement.where(
-            RollCall.id.in_(
-                select(AttendanceRecord.roll_call_id).where(
-                    AttendanceRecord.student_id == query.student_id
-                )
-            )
-        )
     return [tuple(row) for row in await session.execute(statement)]
 
 
-async def records(session: AsyncSession, query: AttendanceQuery) -> list[tuple[Any, ...]]:
+async def records(
+    session: AsyncSession,
+    query: AttendanceQuery,
+    *,
+    student_ids: Select[UUID] | None = None,
+) -> list[tuple[Any, ...]]:
     statement = (
         select(
             RollCall.lesson_date,
@@ -176,7 +194,7 @@ async def records(session: AsyncSession, query: AttendanceQuery) -> list[tuple[A
         .join(RollCall, RollCall.id == AttendanceRecord.roll_call_id)
         .order_by(RollCall.lesson_date, RollCall.class_id)
     )
-    statement = _with_student(_filtered(statement, query), query)
+    statement = _with_student(_filtered(statement, query), query, student_ids)
     return [tuple(row) for row in await session.execute(statement)]
 
 

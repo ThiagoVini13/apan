@@ -4,6 +4,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from uuid import UUID
 
+from sqlalchemy import Select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apan.core.constants import MIN_ATTENDANCE_RATE
@@ -56,8 +57,19 @@ async def _query(session: AsyncSession, actor: Actor, params: ReportParams) -> A
     )
 
 
-async def _student_rows(session: AsyncSession, query: AttendanceQuery) -> list[StudentReportRow]:
-    totals = await roll_calls.totals_by_student(session, query)
+def _student_ids(params: ReportParams) -> Select[UUID] | None:
+    if params.division is None:
+        return None
+    return students.ids_by_division_query(params.division)
+
+
+async def _student_rows(
+    session: AsyncSession,
+    query: AttendanceQuery,
+    *,
+    student_ids: Select[UUID] | None = None,
+) -> list[StudentReportRow]:
+    totals = await roll_calls.totals_by_student(session, query, student_ids=student_ids)
     people = await students.find_many(session, list({t.student_id for t in totals}))
     class_info = await classes.find_many(session, {t.class_id for t in totals})
     rows = []
@@ -69,6 +81,7 @@ async def _student_rows(session: AsyncSession, query: AttendanceQuery) -> list[S
                 student_id=t.student_id,
                 full_name=person.full_name,
                 enrollment_number=person.enrollment_number,
+                division=person.division,
                 class_id=t.class_id,
                 class_name=class_info[t.class_id].name,
                 present=t.present,
@@ -150,14 +163,20 @@ async def by_student(
     session: AsyncSession, actor: Actor, params: ReportParams
 ) -> ItemList[StudentReportRow]:
     query = await _query(session, actor, params)
-    return ItemList[StudentReportRow].of(await _student_rows(session, query))
+    return ItemList[StudentReportRow].of(
+        await _student_rows(session, query, student_ids=_student_ids(params))
+    )
 
 
 async def low_attendance(
     session: AsyncSession, actor: Actor, params: ReportParams
 ) -> ItemList[StudentReportRow]:
     query = await _query(session, actor, params)
-    rows = [r for r in await _student_rows(session, query) if r.at_risk]
+    rows = [
+        r
+        for r in await _student_rows(session, query, student_ids=_student_ids(params))
+        if r.at_risk
+    ]
     rows.sort(key=lambda r: (r.attendance_rate or 0.0, r.full_name.casefold()))
     return ItemList[StudentReportRow].of(rows)
 
@@ -166,8 +185,9 @@ async def by_class(
     session: AsyncSession, actor: Actor, params: ReportParams
 ) -> ItemList[ClassReportRow]:
     query = await _query(session, actor, params)
-    rows = await _student_rows(session, query)
-    lessons = await roll_calls.lessons(session, query)
+    student_ids = _student_ids(params)
+    rows = await _student_rows(session, query, student_ids=student_ids)
+    lessons = await roll_calls.lessons(session, query, student_ids=student_ids)
     per_class: dict[UUID, int] = defaultdict(int)
     for lesson in lessons:
         per_class[lesson.class_id] += 1
@@ -178,8 +198,9 @@ async def by_class(
 
 async def summary(session: AsyncSession, actor: Actor, params: ReportParams) -> AttendanceSummary:
     query = await _query(session, actor, params)
-    rows = await _student_rows(session, query)
-    lessons = await roll_calls.lessons(session, query)
+    student_ids = _student_ids(params)
+    rows = await _student_rows(session, query, student_ids=student_ids)
+    lessons = await roll_calls.lessons(session, query, student_ids=student_ids)
     return _summary(params, await _school_days(session, params), rows, len(lessons))
 
 
@@ -191,9 +212,14 @@ async def export_report(
     client: ClientInfo,
 ) -> ExportFile:
     query = await _query(session, actor, params)
-    student_rows = await _student_rows(session, query)
-    lessons = await roll_calls.lessons(session, query)
-    records = await roll_calls.records(session, query) if fmt is ExportFormat.XLSX else []
+    student_ids = _student_ids(params)
+    student_rows = await _student_rows(session, query, student_ids=student_ids)
+    lessons = await roll_calls.lessons(session, query, student_ids=student_ids)
+    records = (
+        await roll_calls.records(session, query, student_ids=student_ids)
+        if fmt is ExportFormat.XLSX
+        else []
+    )
 
     class_ids = {lesson.class_id for lesson in lessons} | {r.class_id for r in student_rows}
     class_map = await classes.find_many(session, class_ids)
@@ -209,6 +235,8 @@ async def export_report(
     filters: list[tuple[str, str]] = []
     if params.class_id:
         filters.append(("Turma", class_names.get(params.class_id, "")))
+    if params.division is not None:
+        filters.append(("Divisão", export.DIVISION_LABELS[params.division]))
     if params.student_id:
         found_students = await students.find_many(session, [params.student_id])
         if params.student_id in found_students:
@@ -238,6 +266,7 @@ async def export_report(
                 class_name=class_names.get(record.class_id, ""),
                 enrollment_number=people[record.student_id].enrollment_number,
                 student_name=people[record.student_id].full_name,
+                division=people[record.student_id].division,
                 status=record.status.value,
                 justification=record.justification or "",
             )
@@ -258,6 +287,7 @@ async def export_report(
             "from": params.date_from.isoformat(),
             "to": params.date_to.isoformat(),
             "classId": str(params.class_id) if params.class_id else None,
+            "division": params.division.value if params.division else None,
             "rows": len(student_rows),
         },
     )

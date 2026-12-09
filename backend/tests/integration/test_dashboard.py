@@ -18,7 +18,7 @@ async def test_teacher_dashboard_shows_own_pending_roll_calls(api: AsyncClient, 
     year = await seed.year()
     mine = await seed.school_class(year["id"], name="Goalball A", modality="Goalball")
     second = await seed.school_class(year["id"], name="Goalball B", modality="Goalball")
-    other = await seed.school_class(year["id"], name="Corrida", division="olympic")
+    other = await seed.school_class(year["id"], name="Corrida")
     teacher, headers = await seed.teacher_in_class(mine["id"])
     await seed.assign_teacher(second["id"], teacher.id)
     await seed.teacher_in_class(other["id"])

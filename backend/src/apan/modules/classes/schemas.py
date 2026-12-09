@@ -18,17 +18,11 @@ class Shift(StrEnum):
     EVENING = "evening"
 
 
-class Division(StrEnum):
-    OLYMPIC = "olympic"
-    PARALYMPIC = "paralympic"
-
-
 class SchoolClassRead(ApiModel):
     id: UUID
     school_year_id: UUID
     name: str
     modality: str
-    division: Division
     teacher_id: UUID | None
     teacher_name: str | None
     shift: Shift
@@ -42,7 +36,6 @@ class SchoolClassCreate(ApiInput):
     school_year_id: UUID
     name: ClassName
     modality: Modality
-    division: Division
     teacher_id: UUID | None = None
     shift: Shift
     room: Room | None = None
@@ -54,7 +47,6 @@ class SchoolClassUpdate(ApiInput):
 
     name: ClassName | None = None
     modality: Modality | None = None
-    division: Division | None = None
     teacher_id: UUID | None = None
     shift: Shift | None = None
     room: Room | None = None
@@ -64,7 +56,6 @@ class SchoolClassUpdate(ApiInput):
 class ClassFilters(ApiModel):
     school_year_id: UUID | None = None
     shift: Shift | None = None
-    division: Division | None = None
     teacher_id: UUID | None = None
     is_active: bool | None = None
     q: str | None = None
@@ -77,7 +68,6 @@ class ClassInfo(ApiModel):
     school_year_id: UUID
     name: str
     modality: str
-    division: Division
     teacher_id: UUID | None
     is_active: bool
     capacity: int | None

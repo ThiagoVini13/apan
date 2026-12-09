@@ -12,6 +12,7 @@ import type {
   StudentCreateInput,
   StudentDetail,
   StudentReportRow,
+  StudentUpdateInput,
   User,
 } from '@/shared/api/types'
 import { db, sheetStudents, TODAY } from './db'
@@ -71,6 +72,7 @@ const reportRows: StudentReportRow[] = [
     studentId: 'student-alice',
     fullName: 'Alice Souza',
     enrollmentNumber: '202600001',
+    division: 'paralympic',
     classId: 'class-5a',
     className: 'Goalball A',
     present: 5,
@@ -84,6 +86,7 @@ const reportRows: StudentReportRow[] = [
     studentId: 'student-bruno',
     fullName: 'Bruno Martins',
     enrollmentNumber: '202600002',
+    division: 'olympic',
     classId: 'class-5a',
     className: 'Goalball A',
     present: 3,
@@ -167,7 +170,6 @@ export const handlers = [
         schoolYearId: body.schoolYearId,
         name: body.name,
         modality: body.modality,
-        division: body.division,
         teacherId: body.teacherId ?? null,
         teacherName: teacher?.fullName ?? null,
         shift: body.shift,
@@ -287,7 +289,43 @@ export const handlers = [
 
   http.get(
     `${API}/students`,
-    authed(() => HttpResponse.json(page(db.students))),
+    authed((_user, request) => {
+      const url = new URL(request.url)
+      const division = url.searchParams.get('division')
+      const classId = url.searchParams.get('classId')
+      const q = url.searchParams.get('q')?.trim().toLowerCase()
+      const items = db.students.filter(
+        (s) =>
+          (!division || s.division === division) &&
+          (!classId || s.currentClassId === classId) &&
+          (!q ||
+            s.fullName.toLowerCase().includes(q) ||
+            s.enrollmentNumber.toLowerCase().includes(q)),
+      )
+      return HttpResponse.json(page(items))
+    }),
+  ),
+  http.get(
+    `${API}/students/:id`,
+    authed((_user, request) => {
+      const id = new URL(request.url).pathname.split('/').pop()
+      const found = db.students.find((s) => s.id === id)
+      if (!found) return problem(404, 'student_not_found')
+      return HttpResponse.json<StudentDetail>({ ...found, guardians: [] })
+    }),
+  ),
+  http.patch(
+    `${API}/students/:id`,
+    authed(async (_user, request) => {
+      const id = new URL(request.url).pathname.split('/').pop()
+      const found = db.students.find((s) => s.id === id)
+      if (!found) return problem(404, 'student_not_found')
+      const body = (await request.json()) as StudentUpdateInput
+      if (body.fullName) found.fullName = body.fullName
+      if (body.birthDate) found.birthDate = body.birthDate
+      if (body.division) found.division = body.division
+      return HttpResponse.json<StudentDetail>({ ...found, guardians: [] })
+    }),
   ),
   http.post(
     `${API}/students`,
@@ -300,6 +338,7 @@ export const handlers = [
           fullName: body.fullName,
           enrollmentNumber: '202600099',
           birthDate: body.birthDate,
+          division: body.division,
           archivedAt: null,
           currentClassId: body.classId ?? null,
           currentEnrollmentId: body.classId ? 'enrollment-new' : null,
@@ -316,7 +355,11 @@ export const handlers = [
   ),
   http.get(
     `${API}/reports/attendance/students`,
-    authed(() => HttpResponse.json({ items: reportRows, total: reportRows.length })),
+    authed((_user, request) => {
+      const division = new URL(request.url).searchParams.get('division')
+      const items = division ? reportRows.filter((row) => row.division === division) : reportRows
+      return HttpResponse.json({ items, total: items.length })
+    }),
   ),
   http.get(
     `${API}/reports/attendance/by-class`,
@@ -326,7 +369,7 @@ export const handlers = [
     `${API}/reports/attendance/export`,
     authed(
       () =>
-        new HttpResponse('Matrícula;Aluno\r\n', {
+        new HttpResponse('Matrícula;Aluno;Divisão\r\n', {
           headers: { 'Content-Type': 'text/csv; charset=utf-8' },
         }),
     ),

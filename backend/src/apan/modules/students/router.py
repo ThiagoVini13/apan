@@ -9,6 +9,7 @@ from apan.core.pagination import ItemList, Page
 from apan.modules.auth.dependencies import AdminActor, CurrentActor, get_actor
 from apan.modules.students import service
 from apan.modules.students.schemas import (
+    Division,
     GuardianCreate,
     GuardianRead,
     GuardianUpdate,
@@ -25,9 +26,12 @@ router = APIRouter(prefix="/students", tags=["students"], dependencies=[Depends(
 def _filters(
     q: Annotated[str | None, Query(max_length=100)] = None,
     class_id: Annotated[UUID | None, Query(alias="classId")] = None,
+    division: Division | None = None,
     include_archived: Annotated[bool, Query(alias="includeArchived")] = False,
 ) -> StudentFilters:
-    return StudentFilters(q=q, class_id=class_id, include_archived=include_archived)
+    return StudentFilters(
+        q=q, class_id=class_id, division=division, include_archived=include_archived
+    )
 
 
 @router.get("", response_model=Page[StudentRead], operation_id="students_list")

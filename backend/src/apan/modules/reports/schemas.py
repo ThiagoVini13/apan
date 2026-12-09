@@ -3,6 +3,7 @@ from enum import StrEnum
 from uuid import UUID
 
 from apan.core.schemas import ApiModel
+from apan.modules.students.schemas import Division
 
 
 class ExportFormat(StrEnum):
@@ -15,6 +16,7 @@ class ReportParams(ApiModel):
     date_to: date
     class_id: UUID | None = None
     student_id: UUID | None = None
+    division: Division | None = None
 
 
 class StudentReportRow(ApiModel):
@@ -23,6 +25,7 @@ class StudentReportRow(ApiModel):
     student_id: UUID
     full_name: str
     enrollment_number: str
+    division: Division
     class_id: UUID
     class_name: str
     present: int

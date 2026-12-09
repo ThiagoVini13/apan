@@ -11,6 +11,11 @@ FullName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1,
 Phone = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
 
 
+class Division(StrEnum):
+    OLYMPIC = "olympic"
+    PARALYMPIC = "paralympic"
+
+
 class Relationship(StrEnum):
     MOTHER = "mother"
     FATHER = "father"
@@ -48,6 +53,7 @@ class StudentRead(ApiModel):
     enrollment_number: str
     full_name: str
     birth_date: date
+    division: Division
     archived_at: datetime | None
     current_class_id: UUID | None = None
     current_enrollment_id: UUID | None = None
@@ -60,6 +66,7 @@ class StudentDetail(StudentRead):
 class StudentCreate(ApiInput):
     full_name: FullName
     birth_date: date
+    division: Division
     # Required for teachers (one of their classes); optional for admins.
     class_id: UUID | None = None
     enrolled_on: date | None = None
@@ -69,9 +76,11 @@ class StudentCreate(ApiInput):
 class StudentUpdate(ApiInput):
     full_name: FullName | None = None
     birth_date: date | None = None
+    division: Division | None = None
 
 
 class StudentFilters(ApiModel):
     q: str | None = None
     class_id: UUID | None = None
+    division: Division | None = None
     include_archived: bool = False

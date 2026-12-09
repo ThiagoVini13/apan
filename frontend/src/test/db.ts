@@ -1,5 +1,6 @@
 import type {
   AttendanceStatus,
+  Division,
   Me,
   RollCallUpsertInput,
   SchoolClass,
@@ -42,7 +43,6 @@ const schoolClass: SchoolClass = {
   schoolYearId: year.id,
   name: 'Goalball A',
   modality: 'Goalball',
-  division: 'paralympic',
   teacherId: teacher.id,
   teacherName: teacher.fullName,
   shift: 'morning',
@@ -52,12 +52,18 @@ const schoolClass: SchoolClass = {
   studentCount: 3,
 }
 
-function student(id: string, fullName: string, enrollmentNumber: string): Student {
+function student(
+  id: string,
+  fullName: string,
+  enrollmentNumber: string,
+  division: Division = 'paralympic',
+): Student {
   return {
     id,
     fullName,
     enrollmentNumber,
     birthDate: '2016-03-14',
+    division,
     archivedAt: null,
     currentClassId: schoolClass.id,
     currentEnrollmentId: `enrollment-${id}`,
@@ -85,9 +91,9 @@ function initialDb(): Db {
     years: [year],
     classes: [schoolClass],
     students: [
-      student('student-bruno', 'Bruno Martins', '202600002'),
-      student('student-alice', 'Alice Souza', '202600001'),
-      student('student-carla', 'Carla Ferreira', '202600003'),
+      student('student-bruno', 'Bruno Martins', '202600002', 'olympic'),
+      student('student-alice', 'Alice Souza', '202600001', 'paralympic'),
+      student('student-carla', 'Carla Ferreira', '202600003', 'paralympic'),
     ],
     marks: {},
     justifications: {},

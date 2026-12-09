@@ -10,14 +10,21 @@ ENROLLMENT_NUMBER_SEQUENCE = Sequence("student_enrollment_number_seq", metadata=
 
 
 class Student(UUIDPrimaryKeyMixin, TimestampMixin, Base):
-    """Minimal personal data (LGPD): name, birth date and a school-issued number."""
+    """Minimal personal data (LGPD): name, birth date and a school-issued number,
+    plus the athlete's Olympic or Paralympic division."""
 
     __tablename__ = "students"
 
     enrollment_number: Mapped[str] = mapped_column(String(20), unique=True)
     full_name: Mapped[str] = mapped_column(String(200))
     birth_date: Mapped[date]
+    division: Mapped[str] = mapped_column(String(20))
     archived_at: Mapped[datetime | None]
+
+    __table_args__ = (
+        CheckConstraint("division IN ('olympic', 'paralympic')", name="division_valid"),
+        Index("ix_students_division", "division"),
+    )
 
 
 class Guardian(UUIDPrimaryKeyMixin, TimestampMixin, Base):

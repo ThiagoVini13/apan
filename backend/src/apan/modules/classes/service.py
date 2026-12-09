@@ -12,7 +12,6 @@ from apan.modules.classes.models import SchoolClass
 from apan.modules.classes.schemas import (
     ClassFilters,
     ClassInfo,
-    Division,
     SchoolClassCreate,
     SchoolClassRead,
     SchoolClassUpdate,
@@ -22,7 +21,7 @@ from apan.modules.school_years import service as school_years
 from apan.modules.users import service as users
 
 ENTITY = "school_class"
-REQUIRED_FIELDS = frozenset({"name", "modality", "division", "shift"})
+REQUIRED_FIELDS = frozenset({"name", "modality", "shift"})
 
 
 def _not_found() -> NotFoundError:
@@ -37,7 +36,6 @@ def _read(
         school_year_id=school_class.school_year_id,
         name=school_class.name,
         modality=school_class.modality,
-        division=Division(school_class.division),
         teacher_id=school_class.teacher_id,
         teacher_name=teacher_names.get(school_class.teacher_id)
         if school_class.teacher_id
@@ -143,7 +141,6 @@ async def create_class(
         school_year_id=data.school_year_id,
         name=data.name,
         modality=data.modality,
-        division=data.division,
         teacher_id=data.teacher_id,
         shift=data.shift,
         room=data.room,

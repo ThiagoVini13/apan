@@ -4,7 +4,7 @@ import type { RollCallSheet } from '@/shared/api/types'
 import { useDocumentTitle } from '@/shared/hooks/useDocumentTitle'
 import { useSearchParamsState } from '@/shared/hooks/useSearchParamsState'
 import { isIsoDate, todayIso } from '@/shared/lib/date'
-import { divisionLabels, shiftLabels } from '@/shared/lib/labels'
+import { shiftLabels } from '@/shared/lib/labels'
 import { useCurrentUser } from '@/shared/session/session'
 import { Field, Input, Select } from '@/shared/ui/Field'
 import { Card, PageHeader } from '@/shared/ui/Layout'
@@ -59,8 +59,7 @@ export default function RollCallPage() {
               >
                 {classes.data?.map((schoolClass) => (
                   <option key={schoolClass.id} value={schoolClass.id}>
-                    {schoolClass.name} · {schoolClass.modality} ·{' '}
-                    {divisionLabels[schoolClass.division]} · {shiftLabels[schoolClass.shift]}
+                    {schoolClass.name} · {schoolClass.modality} · {shiftLabels[schoolClass.shift]}
                   </option>
                 ))}
               </Select>

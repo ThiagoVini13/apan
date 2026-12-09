@@ -1386,7 +1386,6 @@ export interface components {
             name: string;
             /** Modality */
             modality: string;
-            division: components["schemas"]["Division"];
             /** Teacherid */
             teacherId?: string | null;
             shift: components["schemas"]["Shift"];
@@ -1411,7 +1410,6 @@ export interface components {
             name: string;
             /** Modality */
             modality: string;
-            division: components["schemas"]["Division"];
             /** Teacherid */
             teacherId: string | null;
             /** Teachername */
@@ -1438,7 +1436,6 @@ export interface components {
             name?: string | null;
             /** Modality */
             modality?: string | null;
-            division?: components["schemas"]["Division"] | null;
             /** Teacherid */
             teacherId?: string | null;
             shift?: components["schemas"]["Shift"] | null;
@@ -1529,6 +1526,7 @@ export interface components {
              * Format: date
              */
             birthDate: string;
+            division: components["schemas"]["Division"];
             /** Classid */
             classId?: string | null;
             /** Enrolledon */
@@ -1552,6 +1550,7 @@ export interface components {
              * Format: date
              */
             birthDate: string;
+            division: components["schemas"]["Division"];
             /** Archivedat */
             archivedAt: string | null;
             /** Currentclassid */
@@ -1577,6 +1576,7 @@ export interface components {
              * Format: date
              */
             birthDate: string;
+            division: components["schemas"]["Division"];
             /** Archivedat */
             archivedAt: string | null;
             /** Currentclassid */
@@ -1598,6 +1598,7 @@ export interface components {
             fullName: string;
             /** Enrollmentnumber */
             enrollmentNumber: string;
+            division: components["schemas"]["Division"];
             /**
              * Classid
              * Format: uuid
@@ -1624,6 +1625,7 @@ export interface components {
             fullName?: string | null;
             /** Birthdate */
             birthDate?: string | null;
+            division?: components["schemas"]["Division"] | null;
         };
         /** TermCreate */
         TermCreate: {
@@ -2559,7 +2561,6 @@ export interface operations {
                 pageSize?: number;
                 schoolYearId?: string | null;
                 shift?: components["schemas"]["Shift"] | null;
-                division?: components["schemas"]["Division"] | null;
                 teacherId?: string | null;
                 isActive?: boolean | null;
                 q?: string | null;
@@ -2762,6 +2763,7 @@ export interface operations {
                 pageSize?: number;
                 q?: string | null;
                 classId?: string | null;
+                division?: components["schemas"]["Division"] | null;
                 includeArchived?: boolean;
             };
             header?: never;
@@ -3361,6 +3363,7 @@ export interface operations {
                 to: string;
                 classId?: string | null;
                 studentId?: string | null;
+                division?: components["schemas"]["Division"] | null;
             };
             header?: never;
             path?: never;
@@ -3395,6 +3398,7 @@ export interface operations {
                 to: string;
                 classId?: string | null;
                 studentId?: string | null;
+                division?: components["schemas"]["Division"] | null;
             };
             header?: never;
             path?: never;
@@ -3429,6 +3433,7 @@ export interface operations {
                 to: string;
                 classId?: string | null;
                 studentId?: string | null;
+                division?: components["schemas"]["Division"] | null;
             };
             header?: never;
             path?: never;
@@ -3463,6 +3468,7 @@ export interface operations {
                 to: string;
                 classId?: string | null;
                 studentId?: string | null;
+                division?: components["schemas"]["Division"] | null;
             };
             header?: never;
             path?: never;
@@ -3498,6 +3504,7 @@ export interface operations {
                 to: string;
                 classId?: string | null;
                 studentId?: string | null;
+                division?: components["schemas"]["Division"] | null;
             };
             header?: never;
             path?: never;

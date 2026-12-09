@@ -19,7 +19,7 @@
 
 API REST para o sistema de controle de frequência escolar (consumida pela SPA React).
 
-- **Módulos funcionais:** autenticação (login), usuários, anos letivos e calendário, turmas (modalidade, divisão olímpica/paralímpica e professor), alunos e responsáveis, matrículas, chamadas (roll calls), relatórios/exportação, dashboard, auditoria.
+- **Módulos funcionais:** autenticação (login), usuários, anos letivos e calendário, turmas (modalidade e professor), alunos (incluindo divisão olímpica/paralímpica) e responsáveis, matrículas, chamadas (roll calls), relatórios/exportação, dashboard, auditoria.
 - **Perfis:** `admin` (gestão completa) e `teacher` (apenas as próprias turmas). O modelo de papéis deve permitir novos perfis (ex.: `coordinator`) sem refatoração.
 - **Regras de negócio chave:**
   - Frequência mínima legal de **75%** (constante única `MIN_ATTENDANCE_RATE`).
@@ -172,8 +172,8 @@ backend/
 | `school_years` | `id`, `name`, `starts_on`, `ends_on`, `is_current` | Único registro `is_current` (índice parcial) |
 | `terms` | `id`, `school_year_id`, `name`, `starts_on`, `ends_on` | Bimestres/trimestres |
 | `calendar_days` | `id`, `school_year_id`, `day`, `kind`, `description` | `holiday`, `recess`, `non_school_day`, `extra_school_day` |
-| `school_classes` | `id`, `school_year_id`, `name`, `modality`, `division`, `teacher_id`, `shift`, `room`, `capacity`, `is_active` | Único `(school_year_id, name, shift)`; `division` é `olympic` ou `paralympic`; `teacher_id` (opcional) deve ter papel `teacher` e define o escopo do professor |
-| `students` | `id`, `enrollment_number` (único), `full_name`, `birth_date`, `archived_at` | Dados mínimos (LGPD) |
+| `school_classes` | `id`, `school_year_id`, `name`, `modality`, `teacher_id`, `shift`, `room`, `capacity`, `is_active` | Único `(school_year_id, name, shift)`; `teacher_id` (opcional) deve ter papel `teacher` e define o escopo do professor |
+| `students` | `id`, `enrollment_number` (único), `full_name`, `birth_date`, `division`, `archived_at` | Dados mínimos (LGPD); `division` é `olympic` ou `paralympic` |
 | `guardians` | `id`, `student_id`, `full_name`, `phone`, `relationship`, `is_primary` | Um `is_primary` por aluno |
 | `enrollments` | `id`, `student_id`, `class_id`, `status`, `starts_on`, `ends_on` | `active`, `transferred`, `cancelled`, `completed`; **uma matrícula ativa por aluno por ano letivo** |
 | `roll_calls` | `id`, `class_id`, `lesson_date`, `taken_by_id`, `notes` | Único `(class_id, lesson_date)` |

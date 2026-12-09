@@ -7,7 +7,7 @@ import { todayIso } from '@/shared/lib/date'
 import { errorMessage } from '@/shared/lib/errors'
 import { applyApiErrors } from '@/shared/lib/form'
 import { formatDateTime } from '@/shared/lib/format'
-import { shiftLabels } from '@/shared/lib/labels'
+import { divisionLabels, optionsFrom, shiftLabels } from '@/shared/lib/labels'
 import { useCurrentUser } from '@/shared/session/session'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
@@ -83,17 +83,22 @@ function StudentDataForm({ student, disabled }: { student: StudentDetail; disabl
   } = useForm<StudentUpdateForm>({
     resolver: zodResolver(StudentUpdateSchema),
     mode: 'onTouched',
-    defaultValues: { fullName: student.fullName, birthDate: student.birthDate },
+    defaultValues: {
+      fullName: student.fullName,
+      birthDate: student.birthDate,
+      division: student.division,
+    },
   })
 
   const onSubmit = handleSubmit((data) => {
     setSummary(null)
     update.mutate(data, {
       onSuccess: (saved) => {
-        reset({ fullName: saved.fullName, birthDate: saved.birthDate })
+        reset({ fullName: saved.fullName, birthDate: saved.birthDate, division: saved.division })
         notify.success('Dados do aluno atualizados.')
       },
-      onError: (error) => setSummary(applyApiErrors(error, setError, ['fullName', 'birthDate'])),
+      onError: (error) =>
+        setSummary(applyApiErrors(error, setError, ['fullName', 'birthDate', 'division'])),
     })
   })
 
@@ -128,6 +133,17 @@ function StudentDataForm({ student, disabled }: { student: StudentDetail; disabl
               disabled={disabled}
               {...register('birthDate')}
             />
+          )}
+        </Field>
+        <Field label="Divisão" error={errors.division?.message} required>
+          {(props) => (
+            <Select {...props} disabled={disabled} {...register('division')}>
+              {optionsFrom(divisionLabels).map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
           )}
         </Field>
       </div>
